@@ -256,6 +256,7 @@ final class Feeds {
     };
     /** app kinds → animation, matched on the package name */
     private static final String[][] ANIM_APPS = {
+            {"whatsapp", "wa_message"},
             {"whatsapp|telegram|messenger|orca|signal|thoughtcrime|messaging|mms|sms|discord|slack|teams|viber|line\\.android|kakao|wechat|tencent.mm|snapchat", "message"},
             {"gmail|outlook|mail|yahoo.mobile|protonmail|spark", "email"},
             {"instagram|facebook\\.katana|twitter|threads|barcelona|tiktok|musically|reddit|linkedin|pinterest|tumblr|bluesky|mastodon", "like"},
@@ -317,6 +318,15 @@ final class Feeds {
                     "scheduled", "tg_scheduled", "reminder", "tg_reminder", "\\bbot\\b|@\\w+bot", "tg_bot", "mini app|web app|\\bgame\\b|🎮", "tg_mini_app", "boost", "tg_boost",
                     "premium", "tg_premium", "saved messages", "tg_saved", "\\btopic\\b|topics", "tg_topic", "sticker", "tg_sticker", "reacted|reaction", "tg_reaction",
                     "live location|shared (a |their )?location|location", "tg_location_live", "joined telegram|is on telegram|now on telegram", "tg_joined", "\\bchannel\\b|\\bviews\\b|subscribers|posted", "tg_channel_post"},
+            {"com\\.whatsapp|whatsapp", "",
+                    "missed video call", "wa_missed_call", "missed (voice )?calls?", "wa_missed_call", "incoming video call|video call|📹 calling", "wa_video_call",
+                    "incoming (voice )?call|ongoing (voice )?call|calling…|calling\\.\\.\\.|\\bringing\\b|voice call", "wa_call", "security code|end-to-end|encrypted", "wa_e2ee",
+                    "disappearing", "wa_disappearing", "view once", "wa_view_once", "status update|posted a status|replied to your status|\\bstatus\\b", "wa_status",
+                    "\\bchannels?\\b|📢", "wa_channel", "communit(y|ies)", "wa_community", "📊|\\bpoll\\b", "wa_poll", "reacted|reaction", "wa_reaction",
+                    "live location", "wa_live_location", "📍|\\blocation\\b", "wa_location", "📅|\\bevent\\b", "wa_event", "payment|💸|sent you (₹|\\$|€|£)", "wa_payment",
+                    "pinned", "wa_pinned", "this message was deleted|was deleted", "wa_deleted", "mentioned you", "wa_mention", "🎤|voice message|\\baudio\\b", "wa_voice",
+                    "video (message|note)", "wa_video_note", "📷|\\bphotos?\\b", "wa_photo", "🎥|📹|\\bvideos?\\b|\\bgif\\b", "wa_video", "📄|📎|\\bdocuments?\\b|\\.pdf\\b", "wa_document",
+                    "sticker", "wa_sticker", "👤|contact card", "wa_contact"},
             {"com\\.facebook\\.(orca|mlite)|messenger", "ms_message",
                     "vanish mode|vanish", "ms_vanish", "screenshot", "ms_screenshot", "reacted|reaction", "ms_reaction", "\\bpoll\\b|voted", "ms_poll", "\\bplans?\\b|\\bevent\\b|reminder", "ms_plan",
                     "live location|location", "ms_location_live", "\\broom\\b|joined the (call|room)|group call", "ms_room", "watch together|watching together|started watching", "ms_watch_together", "nickname", "ms_nickname",
@@ -387,6 +397,15 @@ final class Feeds {
                     "^(⭐|(sent you )?\\d+ stars?\\b)", "tg_stars", "^reacted .{0,12}to your", "tg_reaction", "^(just )?joined telegram|^is (now )?on telegram", "tg_joined",
                     "^(sent you )?(a )?self-destructing", "tg_self_destruct", "^(started|ended) (a )?(video chat|voice chat|live stream|group call)", "tg_voice_chat",
                     "^(🎮|game\\b)", "tg_mini_app", "^(📖 ?)?story$", "tg_story"},
+            {"com\\.whatsapp|whatsapp", "wa_message",
+                    "^this message was deleted|^you deleted this message", "wa_deleted", "^reacted .{0,16}to", "wa_reaction", "^(📊 ?)?poll:?", "wa_poll",
+                    "^(📍 ?)?live location", "wa_live_location", "^(📍|location\\b)", "wa_location", "^(🎤|🎙)|^voice message|^audio\\b", "wa_voice",
+                    "^(📹|🎥) ?video (message|note)|^video (message|note)", "wa_video_note", "^(📷 ?)?(view once|📷 ?photo.{0,4}view once)", "wa_view_once", "^📷|^photo\\b", "wa_photo",
+                    "^(🎥|📹|👾)|^video\\b|^gif\\b", "wa_video", "^(📄|📎)|^document\\b", "wa_document", "^(\\S{1,4} )?sticker\\b", "wa_sticker", "^👤|^contact card", "wa_contact",
+                    "^📅|^event\\b", "wa_event", "^(💸|sent you (₹|\\$|€|£)|payment\\b)", "wa_payment", "^(pinned|📌)", "wa_pinned", "^(✏️|✏|edited\\b)", "wa_edited",
+                    "(turned (on|off)|changed) .{0,20}disappearing", "wa_disappearing", "^missed video call", "wa_missed_call", "^missed (voice )?call", "wa_missed_call",
+                    "^(incoming )?video call", "wa_video_call", "^(incoming )?voice call", "wa_call", "^replied to your status|^(📸 )?status\\b", "wa_status",
+                    "security code|end-to-end encrypted", "wa_e2ee", "(^|\\s)@[\\p{L}\\d+]", "wa_mention"},
             {"com\\.facebook\\.(orca|mlite)|messenger", "ms_message",
                     "^reacted .{0,12}to (your|a) message", "ms_reaction", "^(created a poll|voted for|changed (their|the) vote)", "ms_poll", "^(created|updated) (a|the) (plan|event)", "ms_plan",
                     "^(is sharing (their )?live location|shared (their |a )?(live )?location|sent (a|their) location)", "ms_location_live",
@@ -435,6 +454,7 @@ final class Feeds {
             for (int i = 0; i < CHAT_P[a].length; i++) if (CHAT_P[a][i].matcher(b).find()) return CHAT_FEATURES[a][3 + i * 2];
             if (p.contains("discord") && (c.startsWith("#") || c.contains(" #") || c.contains("›"))) return b.matches("(?s).*@\\w.*") ? "dc_mention" : "dc_server";
             if (p.contains("telegram") && (c.startsWith("📅") || who.startsWith("📅"))) return "tg_reminder";
+            if (p.contains("whatsapp")) { for (int i = 0; i < MEDIA_P.length; i++) if (MEDIA_P[i].matcher(b).find()) return CHAT_MEDIA[i][1]; return c.isEmpty() || c.equals(who) ? "wa_message" : c.toLowerCase(Locale.US).contains("community") ? "wa_community" : "wa_group"; }
             for (int i = 0; i < MEDIA_P.length; i++) if (MEDIA_P[i].matcher(b).find()) return CHAT_MEDIA[i][1];
             return CHAT_FEATURES[a][1];
         }
@@ -448,6 +468,7 @@ final class Feeds {
         if (p.contains("snapchat")) return t.contains("spotlight") ? "sc_spotlight" : t.contains("story") ? "sc_story" : t.contains("video") ? "sc_snap_video" : t.contains("memor") ? "sc_memories" : t.matches("(?s).*\\bsnaps?\\b.*|.*sending.*") ? "sc_snap_photo" : "sc_chat";
         if (p.matches(".*(telegram|challegram|nekogram|nekox).*")) return t.contains("video message") ? "tg_video_message" : t.matches("(?s).*\\b(voice|audio)\\b.*") ? "tg_voice_message" : t.contains("story") ? "tg_story" : t.matches("(?s).*\\b(photo|image)s?\\b.*") ? "photo" : t.contains("video") ? "video" : "file";
         if (p.contains("discord")) return t.contains("stream") ? "dc_stream_live" : "file";
+        if (p.contains("whatsapp")) return t.matches("(?s).*\\b(backup|backing up|restor).*") ? "sync" : t.matches("(?s).*\\b(voice|audio)\\b.*") ? "wa_voice" : t.contains("status") ? "wa_status" : t.matches("(?s).*\\b(photo|image)s?\\b.*") ? "wa_photo" : t.contains("video") ? "wa_video" : "wa_document";
         if (p.matches(".*(facebook\\.orca|facebook\\.mlite|messenger).*")) return t.matches("(?s).*\\b(voice|audio)\\b.*") ? "ms_voice" : t.matches("(?s).*\\b(photo|image)s?\\b.*") ? "photo" : t.contains("video") ? "video" : "ms_message";
         String w = anim(pkg, null, title, text);
         return w.equals("message") || w.equals("warning") ? "" : w;

@@ -1,8 +1,8 @@
-# Liquid Notch ★ — Dynamic Island for Android, with 282 live animations and a Liquid Glass UI
+# Liquid Notch ★ — Dynamic Island for Android, with 311 live animations and a Liquid Glass UI
 
 **Liquid Notch is a free, open source Dynamic Island for Android.** It puts an iPhone style island around your front camera, and your notifications, music, calls, timers, charging, downloads and one-time codes come alive inside it, each with its own moving animation. Instagram stories, Snapchat streaks, Discord voice channels, Telegram secret chats and Messenger reactions each get their own. No ads, no account, no tracking, no paid unlocks.
 
-<p align="center"><img src="docs/social-preview.png" width="100%" alt="Liquid Notch: Dynamic Island for Android with 282 live animations, music, calls, timers, charging and OTP copy, plus Instagram, Snapchat, Discord, Telegram and Messenger features. Free, open source, no ads"></p>
+<p align="center"><img src="docs/social-preview.png" width="100%" alt="Liquid Notch: Dynamic Island for Android with 311 live animations, music, calls, timers, charging and OTP copy, plus Instagram, Snapchat, Discord, Telegram and Messenger features. Free, open source, no ads"></p>
 
 **A free Dynamic Island for Android. I made it. Quietly. By myself, in the dark, where nobody was watching.** It isn't perfect, and I'll tell you where, because telling you the truth is something I've never been good at, so consider this practice. (Lying is kind of my job. Not in this file, though.)
 
@@ -34,10 +34,10 @@ Keywords in plain words: Dynamic Island, Dynamic Island for Android, Live Activi
 ## The Liquid Notch website
 
 <p align="center">
-  <img src="docs/screenshots/website-phone.png" width="30%" alt="Liquid Notch website on a phone: a free Dynamic Island for Android with 282 live animations, free APK download">
+  <img src="docs/screenshots/website-phone.png" width="30%" alt="Liquid Notch website on a phone: a free Dynamic Island for Android with 311 live animations, free APK download">
 </p>
 
-The project also has a one-page website ([`docs/index.html`](docs/index.html)), published to GitHub Pages by the build workflow every time the project changes. It says the same thing in plain words: **Liquid Notch is a free, open source Dynamic Island for Android** with 282 live animations, a Liquid Glass UI, and features for Instagram, Snapchat, Discord, Telegram and Messenger. No ads, no account.
+The project also has a one-page website ([`docs/index.html`](docs/index.html)), published to GitHub Pages by the build workflow every time the project changes. It says the same thing in plain words: **Liquid Notch is a free, open source Dynamic Island for Android** with 311 live animations, a Liquid Glass UI, and features for Instagram, Snapchat, Discord, Telegram and Messenger. No ads, no account.
 
 ## Liquid Notch at a glance
 
@@ -47,8 +47,8 @@ The project also has a one-page website ([`docs/index.html`](docs/index.html)), 
 | **Price** | Free. Open source under the MIT license. No ads, no in-app purchases, every feature unlocked |
 | **Account** | None. No sign-in, no tracking |
 | **Android version** | Android 8.0 (API 26) and newer |
-| **Live animations** | 282, all drawn in code and always moving: 145 for everyday events, 104 for social apps, 33 for weather, sound mode, Wi-Fi, earbuds and battery |
-| **Social apps** | Instagram (stories, close friends, reels, Live, Notes, vanish mode…), Snapchat (Snaps, streaks, streak ending, Snap Map, Spotlight…), Discord (servers, @everyone, voice channels, Stage, Go Live, boosts…), Telegram (secret chats, voice chats, round videos, polls, Stars, gifts…), Messenger (reactions, polls, plans, live location, watch together…) |
+| **Live animations** | 311, all drawn in code and always moving: 145 for everyday events, 104 for social apps, 33 for weather, sound mode, Wi-Fi, earbuds and battery |
+| **Social apps** | Instagram (stories, close friends, reels, Live, Notes, vanish mode…), Snapchat (Snaps, streaks, streak ending, Snap Map, Spotlight…), Discord (servers, @everyone, voice channels, Stage, Go Live, boosts…), Telegram (secret chats, voice chats, round videos, polls, Stars, gifts…), Messenger (reactions, polls, plans, live location, watch together…), WhatsApp (voice notes, photos, polls, reactions, status, calls, channels, communities, view once, blue ticks…) |
 | **Music** | Album art, live wave, big player with seek, skip, ±10 s and volume |
 | **Calls** | Phone, WhatsApp, Telegram and more: answer, decline, speaker, mute; after the call: missed, declined or the real talk time, quick text, call back, reminders, call blocking |
 | **Smart Island** | OTP codes with Copy (Android 15 too), payments, uploads and downloads that fill with colour, net speed, timers, alarms, calendar countdown, live scores, weather, step goal |
@@ -64,7 +64,7 @@ The project also has a one-page website ([`docs/index.html`](docs/index.html)), 
 | | **Liquid Notch** | **Many island apps** | **Android's own notifications** |
 |---|---|---|---|
 | Free, every feature | ✅ | Often ads or paid unlocks | ✅ |
-| Animation for each kind of event | ✅ 282 | A few | ❌ |
+| Animation for each kind of event | ✅ 311 | A few | ❌ |
 | Story, streak, server and voice animations for social apps | ✅ | Rare | ❌ |
 | Upload progress shown by the animation itself | ✅ | Rare | Progress bar |
 | Only pops up for real news (no repeats, your own replies stay quiet) | ✅ | Varies | ✅ |
@@ -85,9 +85,9 @@ Yes. Liquid Notch has no ads, no in-app purchases and no account, and every feat
 
 It shows Android's ongoing events the way Live Activities do on the iPhone: music with album art, calls with their timer, timers and stopwatches, downloads and uploads that fill with colour, navigation, deliveries, rides, flights, live scores and charging.
 
-### Does it work with Instagram, Snapchat, Discord, Telegram and Messenger?
+### Does it work with Instagram, Snapchat, Discord, Telegram, Messenger and WhatsApp?
 
-Yes. These apps get 104 animations of their own: Instagram stories, close friends, reels, Live and Notes; Snapchat Snaps, streaks and Snap Map; Discord servers, voice channels, Stage and Go Live; Telegram secret chats, voice chats and gifts; Messenger reactions, polls and live location. Which one shows depends on what the app's notification really says, never on a friend's words in a chat.
+Yes. These apps get 133 animations of their own: Instagram stories, close friends, reels, Live and Notes; Snapchat Snaps, streaks and Snap Map; Discord servers, voice channels, Stage and Go Live; Telegram secret chats, voice chats and gifts; Messenger reactions, polls and live location; WhatsApp voice notes, photos, polls, reactions, status, calls, channels and blue ticks. Which one shows depends on what the app's notification really says, never on a friend's words in a chat.
 
 ### Can it copy OTP codes?
 
@@ -150,7 +150,7 @@ It works with the apps you already use. Install it, follow the cards (Accessibil
 ## Why you'll like it
 
 - **It only moves when something really happened.** A new message, a real story, a call that actually came in. Not when an app re-posts the same thing, not your own reply, not a message you already read. (I know what it's like when people pretend things happened. I'd never do that to you.)
-- **Nothing sits still.** 282 animations, each one alive, in colours that melt into each other. An Instagram story fills its own ring while it uploads, instead of some grey bar.
+- **Nothing sits still.** 311 animations, each one alive, in colours that melt into each other. An Instagram story fills its own ring while it uploads, instead of some grey bar.
 - **Your notifications stay with you.** No accounts, no ads, no analytics. What arrives on your phone stays on your phone, and I don't want it. Really. (I know what it's like to be watched all the time.)
 - **One pop-up, not two.** Link once, and the system pop-up steps aside for the apps you pick, so only the island speaks.
 - **Free for everyone.** MIT. Use it, study it, change it, share it, and keep the credit. (The credit part is the only thing I ask. I'm a little vain, I admit it. I want to be remembered. Idols do.)
@@ -161,13 +161,13 @@ It works with the apps you already use. Install it, follow the cards (Accessibil
 - **Music:** big player with album cover, song, artist and album, blurred background, wave (bars, line, dots), seek bar, ±10 s, long-press volume.
 - **Calls:** incoming and ongoing calls, answer, decline, speaker, mute, end; after a call: missed, declined, no answer or the real talk time from the call log, quick text, call back, reminders.
 - **Charging:** 11 charging styles, wireless and fast charging, a full-screen animation, low and critical battery the moment it drops, fully charged (also on phones that stop at 80–85%), battery info page.
-- **Live animations:** 282, drawn in code at full speed and always moving, in bright colours that blend smoothly. Each is picked by the app that sent the notification and its own wording, never by a friend's words in a chat.
+- **Live animations:** 311, drawn in code at full speed and always moving, in bright colours that blend smoothly. Each is picked by the app that sent the notification and its own wording, never by a friend's words in a chat.
 - **Uploads and downloads:** the animation itself fills with its colours like liquid. An Instagram story fills its own story ring as it posts.
-- **Social apps:** 104 animations for Instagram, Snapchat, Discord, Telegram and Messenger.
+- **Social apps:** 133 animations for Instagram, Snapchat, Discord, Telegram, Messenger and WhatsApp.
 - **Smart Island:** OTP codes shown big with Copy, payments, timers and focus timer, calendar countdown, goals and wickets, weather, step goal, water reminder, internet speed, apps installed and updated.
 - **Phone events:** sound mode, headphones, Bluetooth, Wi-Fi ↔ mobile data, VPN, no internet and back online, airplane mode, DND, NFC, auto-rotate, camera and mic in use (never for face unlock), torch, storage, hot and cooled down.
 - **Quick Controls:** torch, Wi-Fi, Bluetooth, DND, sound, rotate, screenshot, lock, power menu, brightness, volume, app shortcuts.
-- **Island look:** size, position, pill or notch shape, roundness, liquid glass, colour, gradient or clear, dual notch, auto hide with a mini notch, hide in apps, full screen, landscape or the lock screen.
+- **Island look:** size, position, pill or notch shape, roundness, liquid glass, colour, gradient or clear, dual notch, a plain island with no colours (just black or clear), auto hide when nothing happens (also while music is paused, optional) with a mini notch, hide in apps, full screen, landscape or the lock screen.
 - **No double pop-ups:** link once, choose apps, and their system pop-up turns off. The notification still rings and stays in the shade.
 
 ## Install
@@ -180,7 +180,7 @@ It works with the apps you already use. Install it, follow the cards (Accessibil
    3. **Run in the background** (so Android never closes the island).
    4. **Background activity & auto launch** (your phone's own Battery usage switches; Liquid Notch opens that page for you).
    5. **No double pop-ups** (optional, but nice).
-4. Updates come by themselves. An open app finds a new version within seconds; tap Install and your settings stay.
+4. Updates come by themselves. An open app finds a new version within seconds and downloads it; tap OK and Android's own installer opens (the same way as Liquid Dark). Your settings stay.
 
 **Why these permissions?** Accessibility draws the island above other apps and reads the volume keys; it doesn't read other apps. Notification access shows your notifications in the island. Phone, Bluetooth, calendar, location, activity and photos are optional and only for the features that say so.
 

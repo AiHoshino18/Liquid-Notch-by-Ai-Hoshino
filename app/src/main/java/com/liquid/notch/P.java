@@ -22,7 +22,7 @@ final class P {
           "hideApps", "", "showLand", true, "aWidth", 120, "gDouble", 0, "ringMode", 0, "ringWidth", 3, "ringGap", 4, "ringColor", 0);
         // look
         d("font", 0, "textColor", 0xFFFFFFFF, "textSize", 100, "bg", 1, "bgAlpha", 100, "bgColor", 0xFF000000, "bgColor2", 0xFF1C1C2E, "accent", 0xFF0A84FF,
-          "autoColor", true, "glassEdge", true, "accentYou", false);
+          "autoColor", true, "glassEdge", true, "accentYou", false, "plain", false);
         // notifications
         d("notif", true, "notifSec", 5, "notifExpand", false, "notifBlock", "", "notifOngoing", true, "notifSilent", true, "notifDedupe", true, "notifDnd", true);
         // music
@@ -59,14 +59,19 @@ final class P {
           "timerEnd", 0L, "timerLabel", "", "timerTotal", 0L);
         // app
         d("setupDone", false, "seenPopup", 0L, "seenSplash", 0L, "lastUpdateCheck", 0L);
+        // the island's own notes to itself (what it already told you)
+        d("notifiedUpdate", 0L, "islandPopup", 0L, "storageDay", "", "alarmSaid", "", "stepDay", "", "stepBase", 0, "goalDay", "", "rainSaid", "");
     }
 
     static void init(Context c) { if (sp == null) sp = c.getApplicationContext().getSharedPreferences("liquid_notch", Context.MODE_PRIVATE); }
 
-    static boolean b(String k) { Object d = DEF.get(k); return sp.getBoolean(k, d instanceof Boolean && (Boolean) d); }
-    static int i(String k) { Object d = DEF.get(k); return sp.getInt(k, d instanceof Integer ? (Integer) d : 0); }
-    static long l(String k) { Object d = DEF.get(k); return sp.getLong(k, d instanceof Long ? (Long) d : 0L); }
-    static String s(String k) { Object d = DEF.get(k); return sp.getString(k, d instanceof String ? (String) d : ""); }
+    // Never crash on a setting saved with another type by an older version (that used to make the app close right after an update):
+    // the stored value is converted, or the default is used.
+    static boolean b(String k) { Object d = DEF.get(k), v = raw(k); return v instanceof Boolean ? (Boolean) v : v instanceof String ? "true".equals(v) : v instanceof Number ? ((Number) v).intValue() != 0 : d instanceof Boolean && (Boolean) d; }
+    static int i(String k) { Object d = DEF.get(k), v = raw(k); if (v instanceof Number) return ((Number) v).intValue(); if (v instanceof String) try { return Integer.parseInt(((String) v).trim()); } catch (Exception ignored) { } return d instanceof Integer ? (Integer) d : d instanceof Long ? (int) (long) (Long) d : 0; }
+    static long l(String k) { Object d = DEF.get(k), v = raw(k); if (v instanceof Number) return ((Number) v).longValue(); if (v instanceof String) try { return Long.parseLong(((String) v).trim()); } catch (Exception ignored) { } return d instanceof Long ? (Long) d : d instanceof Integer ? (Integer) d : 0L; }
+    static String s(String k) { Object d = DEF.get(k), v = raw(k); return v instanceof String ? (String) v : v != null && !(v instanceof java.util.Set) ? String.valueOf(v) : d instanceof String ? (String) d : ""; }
+    private static Object raw(String k) { try { return sp.getAll().get(k); } catch (Throwable e) { return null; } }
     static Object def(String k) { return DEF.get(k); }
 
     static void put(String k, Object v) {
@@ -86,7 +91,7 @@ final class P {
     static String join(Iterable<String> it) { StringBuilder b = new StringBuilder(); for (String s : it) { if (b.length() > 0) b.append(','); b.append(s); } return b.toString(); }
 
     // per-app island colours ("ac:<package>")
-    static int appColor(String pkg) { return sp.getInt("ac:" + pkg, 0); }
+    static int appColor(String pkg) { Object v = raw("ac:" + pkg); return v instanceof Number ? ((Number) v).intValue() : 0; }
 
     /** Every setting (defaults included) for the settings page, as JSON */
     static String allJson() {

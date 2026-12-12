@@ -177,7 +177,7 @@ public class FeedsTest {
             {"com.instagram.android", "social", "mei.aihara", "is live now", "ig_live"},
             {"com.instagram.android", "", "Senju", "commented: so cute", "comment"},
             {"com.twitter.android", "", "Yuzu", "mentioned you in a post", "mention"},
-            {"com.whatsapp", "msg", "Mei", "See you at 5", "message"},
+            {"com.whatsapp", "msg", "Mei", "See you at 5", "wa_message"},
             {"com.google.android.gm", "email", "HR Team", "Offer letter attached", "email"},
             {"com.google.android.dialer", "missed_call", "Missed call", "Ruby Hoshino", "missed_call"},
             {"net.one97.paytm", "", "Money received", "₹500 credited from Ruby", "coin_in"},
@@ -298,7 +298,7 @@ public class FeedsTest {
                 {"com.launcher.app", "", "Launcher updated", "New icons", ""},
                 {"com.google.android.gm", "email", "Alice", "Party at my place this weekend?", "email"},
                 {"com.google.android.gm", "email", "IndiGo", "Your flight 6E 203 boarding starts at 9:10", "boarding"},
-                {"com.whatsapp", "call", "Mom", "Missed voice call", "missed_call"},
+                {"com.whatsapp", "call", "Mom", "Missed voice call", "wa_missed_call"},
         };
         for (String[] r : c) assertEquals(r[2] + " / " + r[3], r[4], Feeds.anim(r[0], r[1], r[2], r[3]));
         String[][] chat = {   // pkg, body, sender, conversation, expected
@@ -321,9 +321,9 @@ public class FeedsTest {
                 {"com.facebook.orca", "Reacted ❤ to your message", "Ana", "", "ms_reaction"},
                 {"com.facebook.orca", "we should change the theme of the party", "Ana", "", "ms_message"},
                 {"com.facebook.orca", "Ana changed the chat theme to Love", "Ana", "", "ms_theme"},
-                {"com.whatsapp", "your order is out for delivery haha", "Raj", "", "message"},
-                {"com.whatsapp", "📷 Photo", "Raj", "", "photo"},
-                {"com.whatsapp", "Gym bros let's go", "Raj", "Gym bros", "message"},
+                {"com.whatsapp", "your order is out for delivery haha", "Raj", "", "wa_message"},
+                {"com.whatsapp", "📷 Photo", "Raj", "", "wa_photo"},
+                {"com.whatsapp", "Gym bros let's go", "Raj", "Gym bros", "wa_group"},
                 {"com.google.android.apps.messaging", "Your order is out for delivery", "AX-AMAZON", "", "out_for_delivery"},
                 {"com.google.android.apps.messaging", "Your order is out for delivery lol", "Priya", "", "sms"},
         };
@@ -343,7 +343,7 @@ public class FeedsTest {
         assertNotEquals("steps", Feeds.anim("com.google.android.gms", null, "Finish setting up", "Complete these steps to finish setup"));
         assertNotEquals("rocket", Feeds.anim("com.example.app", null, "Launcher updated", "New icons"));
         assertEquals("delivered", Feeds.anim("in.amazon.mShop.android.shopping", null, "Your package has arrived", "Left at front door"));
-        assertEquals("missed_call", Feeds.anim("com.whatsapp", "missed_call", "Missed voice call", "Mom"));
+        assertEquals("wa_missed_call", Feeds.anim("com.whatsapp", "missed_call", "Missed voice call", "Mom"));
         // a person's email stays an email; a shop's email can be a parcel
         assertEquals("email", Feeds.anim("com.google.android.gm", "email", "Ravi Kumar", "Party at my place Saturday?"));
         assertEquals("package", Feeds.anim("com.google.android.gm", "email", "Amazon.in", "Your order has shipped"));
@@ -355,9 +355,9 @@ public class FeedsTest {
         assertEquals("reaction", Feeds.chatAnim("com.instagram.android", "msg", "Reacted ❤️ to your message", "riya.k", ""));
         assertEquals("ig_story_reply", Feeds.chatAnim("com.instagram.android", "msg", "replied to your story: so cute", "riya.k", ""));
         assertEquals("ig_mention_story", Feeds.chatAnim("com.instagram.android", "msg", "mentioned you in their story", "riya.k", ""));
-        assertEquals("message", Feeds.chatAnim("com.whatsapp", "msg", "is the order out for delivery? lol", "Mom", ""));
-        assertEquals("voicemail", Feeds.chatAnim("com.whatsapp", "msg", "🎤 Voice message (0:12)", "Mom", ""));
-        assertEquals("photo", Feeds.chatAnim("com.whatsapp", "msg", "📷 Photo", "Mom", ""));
+        assertEquals("wa_message", Feeds.chatAnim("com.whatsapp", "msg", "is the order out for delivery? lol", "Mom", ""));
+        assertEquals("wa_voice", Feeds.chatAnim("com.whatsapp", "msg", "🎤 Voice message (0:12)", "Mom", ""));
+        assertEquals("wa_photo", Feeds.chatAnim("com.whatsapp", "msg", "📷 Photo", "Mom", ""));
         assertEquals("delivered", Feeds.chatAnim("com.google.android.apps.messaging", "msg", "Your package was delivered. Track at amzn.in", "AX-AMAZON", ""));
         assertEquals("sms", Feeds.chatAnim("com.google.android.apps.messaging", "msg", "delivered the pizza to your place lol", "Rahul", ""));
         assertEquals("dc_everyone", Feeds.chatAnim("com.discord", "msg", "@everyone meeting in 5", "mod", "#general (Liquid Club)"));
@@ -396,5 +396,32 @@ public class FeedsTest {
         assertEquals("tv", Feeds.anim("com.netflix.mediaclient", null, "New episode", "Season 2 is now streaming"));
         assertEquals("lock", Feeds.anim("com.example.bank", null, "Account locked", "Too many wrong PIN attempts"));
         assertEquals("sms", Feeds.chatAnim("com.google.android.apps.messaging", "msg", "see you at 7", "Priya", ""));
+    }
+
+    /** WhatsApp: its own animation for each kind of message, call and update */
+    @Test public void whatsappAnimations() {
+        String W = "com.whatsapp";
+        assertEquals("wa_message", Feeds.chatAnim(W, "msg", "see you at 7", "Priya", "Priya"));
+        assertEquals("wa_group", Feeds.chatAnim(W, "msg", "see you at 7", "Priya", "College Gang"));
+        assertEquals("wa_voice", Feeds.chatAnim(W, "msg", "🎤 Voice message (0:12)", "Priya", ""));
+        assertEquals("wa_photo", Feeds.chatAnim(W, "msg", "📷 Photo", "Priya", ""));
+        assertEquals("wa_video", Feeds.chatAnim(W, "msg", "🎥 Video", "Priya", ""));
+        assertEquals("wa_document", Feeds.chatAnim(W, "msg", "📄 notes.pdf", "Priya", ""));
+        assertEquals("wa_sticker", Feeds.chatAnim(W, "msg", "Sticker", "Priya", ""));
+        assertEquals("wa_location", Feeds.chatAnim(W, "msg", "📍 Location", "Priya", ""));
+        assertEquals("wa_live_location", Feeds.chatAnim(W, "msg", "📍 Live location", "Priya", ""));
+        assertEquals("wa_poll", Feeds.chatAnim(W, "msg", "📊 POLL: Pizza or burgers?", "Priya", "College Gang"));
+        assertEquals("wa_reaction", Feeds.chatAnim(W, "msg", "Reacted ❤️ to \"see you\"", "Priya", ""));
+        assertEquals("wa_deleted", Feeds.chatAnim(W, "msg", "This message was deleted", "Priya", ""));
+        assertEquals("wa_contact", Feeds.chatAnim(W, "msg", "👤 Rahul", "Priya", ""));
+        assertEquals("wa_mention", Feeds.chatAnim(W, "msg", "@Ai are you coming?", "Priya", "College Gang"));
+        assertEquals("wa_group", Feeds.chatAnim(W, "msg", "mail me at ai@example.com", "Priya", "College Gang"));
+        assertEquals("wa_missed_call", Feeds.anim(W, null, "WhatsApp", "Missed voice call"));
+        assertEquals("wa_video_call", Feeds.anim(W, null, "Priya", "Incoming video call"));
+        assertEquals("wa_call", Feeds.anim(W, null, "Priya", "Incoming voice call"));
+        assertEquals("wa_status", Feeds.anim(W, null, "Priya", "posted a status update"));
+        assertEquals("wa_voice", Feeds.progressAnim(W, "Sending voice message", ""));
+        assertEquals("sync", Feeds.progressAnim(W, "Backing up messages", "45%"));
+        assertEquals("wa_message", Feeds.chatAnim("com.whatsapp.w4b", "msg", "order ready", "Shop", ""));
     }
 }

@@ -230,3 +230,6 @@ canvas.wxscene{display:block;width:100%;height:auto;border-radius:22px}
 /* Update card: only your GIF and the Install button. The automatic download fills the button with green; it can be tapped when the download is done. */
 .btn.ubtn{position:relative;overflow:hidden;background:linear-gradient(90deg,var(--c-green) var(--p,0%),rgba(255,255,255,.12) var(--p,0%));transition:background .4s,opacity .3s}
 .btn.ubtn:disabled{opacity:.8;color:rgba(255,255,255,.85)}
+
+/* All on / All off above an app list */
+.allrow{display:flex;align-items:center;gap:8px;margin:-4px 4px 12px}.allrow .btn{flex:none;width:auto;padding:9px 16px}.allrow span{color:var(--text-2);font-size:.78rem;line-height:1.2}

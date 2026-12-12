@@ -2,6 +2,14 @@
 
 ## 8.0: Only when it happens, always moving, and setup that shows you every tap
 
+- **Updates fixed (like Liquid Dark):** one download at a time (several downloads used to break each other's file, so the card got stuck), every check before installing (complete file, SHA-256, really Liquid Notch, the right build number, the same Ai Hoshino key, newer than the installed one), and OK opens Android's own installer from the app you are looking at (the old silent installer could be blocked by Android, so nothing happened). A stalled download turns into Retry. After an update the old files and the "update ready" note are cleared.
+- **No more closing right after an update:** a setting saved with another type by an older version is converted instead of crashing the app.
+- **29 WhatsApp animations** (no logo, the features themselves): messages with blue ticks, groups, voice notes, photos, videos, round video notes, documents, stickers, location, live location, contacts, polls, reactions, replies, mentions, status, voice and video calls, missed calls, channels, communities, view once, disappearing messages, events, payments, pinned, edited and deleted messages, encryption. Picked from WhatsApp's own wording; a friend's words never pick one.
+- **All on / All off** on every app list (No double pop-ups, Hide notch in apps, Blocked apps…). With a search, only the apps shown change.
+- **Auto hide** is on the Island page (optional, off by default) and also hides the island while music is on pause; anything new brings it back.
+- **Plain island:** one switch takes every colour away from around and inside the island (glow, glass rim, app colours, weather skies, album art), leaving it black or clear.
+- **Screen edge light** (the coloured light around the screen edges) has its own on/off switch on the Island page.
+
 - **License: now MIT** (was GPL-3.0). Use, change, share and even sell it, just keep the copyright notice.
 
 - **New setup step: Allow background activity and Allow auto launch** (like Liquid Dark): Liquid Notch opens your phone's own Battery usage page (OnePlus, OPPO, Realme: Power consumption controls) directly, with pictures of both switches and your GIF from the new background-activity-gif-pic folder.

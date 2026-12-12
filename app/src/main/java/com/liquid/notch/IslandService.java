@@ -233,7 +233,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         if (expanded && l.key.equals(expKey) && l.until > 0) { l.until = 0; expPassing = true; }   // you are reading / replying: an update does not close it
         boolean changed = engine.put(l);
         if (!changed) return;
-        if (l.until > 0 || l.type == Live.CALL || l.type == Live.ALARM) { autoHidden = false; }
+        if (l.until > 0 || l.type == Live.CALL || l.type == Live.ALARM || (l.type == Live.MUSIC && l.playing) || l.type == Live.TIMER || l.type == Live.PROGRESS) { autoHidden = false; }
         if (alert) {
             if (P.b("border") && (l.type == Live.NOTIF)) border(l.color != 0 ? l.color : Ui.accent());
             if (l.isCode()) {
@@ -299,7 +299,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
             else if (top != null && top.type <= Live.ALARM && !top.key.equals(e.key) && top.type < e.type) { expKey = top.key; }
             else top = e;
         }
-        boolean idle = top == null || top.type == Live.WEATHER;
+        boolean idle = inactive(top);   // nothing happening: idle, weather, or music on pause
         if (idle && autoHidden) { hideIsland(); hideBubble(); if (P.b("mini")) showMini(); else hideMini(); return; }
         hideMini();
         if (top == null) top = idleLive();
@@ -334,17 +334,18 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
     }
 
     private void colors(Live l, boolean ex) {
-        int bg = P.i("bg"), t, b, glow = 0;
+        int bg = P.i("bg"), t, b, glow = 0; final boolean plain = P.b("plain");   // Plain island: no colours around or in it, only black (or clear)
         switch (bg) { case 4: t = b = 0; break; case 1: t = 0xFA1E1E26; b = 0xFA050507; break; case 2: t = b = P.i("bgColor"); break; case 3: t = P.i("bgColor"); b = P.i("bgColor2"); break; default: t = b = 0xFF000000; }
         android.graphics.Bitmap art = null;
-        if (l.type == Live.MUSIC && ex && P.b("musicArtBg") && bg != 4 && l.bg instanceof android.graphics.Bitmap) art = (android.graphics.Bitmap) l.bg;
-        if (l.type == Live.WEATHER && P.b("weatherTheme") && l.payload instanceof Feeds.Weather) { Feeds.Weather w = (Feeds.Weather) l.payload; int[] sc = Feeds.skyColors(w.code, w.day); t = sc[0]; b = sc[1]; }
-        if (l.color != 0 && (l.type == Live.NOTIF || l.type == Live.MUSIC || l.type == Live.PROGRESS)) { glow = l.color; if (P.appColor(l.pkg) != 0) { t = Ui.mix(0xFF000000, l.color, 0.85f); b = Ui.mix(0xFF000000, l.color, 0.55f); } else if (bg == 0 && ex) t = Ui.mix(0xFF000000, l.color, 0.22f); }
-        if (l.type == Live.CHARGE) glow = l.color != 0 ? l.color : Ui.GREEN;
-        if (l.type == Live.CALL) glow = Ui.GREEN;
+        if (plain && bg != 4) t = b = 0xFF000000;
+        if (!plain && l.type == Live.MUSIC && ex && P.b("musicArtBg") && bg != 4 && l.bg instanceof android.graphics.Bitmap) art = (android.graphics.Bitmap) l.bg;
+        if (!plain && l.type == Live.WEATHER && P.b("weatherTheme") && l.payload instanceof Feeds.Weather) { Feeds.Weather w = (Feeds.Weather) l.payload; int[] sc = Feeds.skyColors(w.code, w.day); t = sc[0]; b = sc[1]; }
+        if (!plain && l.color != 0 && (l.type == Live.NOTIF || l.type == Live.MUSIC || l.type == Live.PROGRESS)) { glow = l.color; if (P.appColor(l.pkg) != 0) { t = Ui.mix(0xFF000000, l.color, 0.85f); b = Ui.mix(0xFF000000, l.color, 0.55f); } else if (bg == 0 && ex) t = Ui.mix(0xFF000000, l.color, 0.22f); }
+        if (!plain && l.type == Live.CHARGE) glow = l.color != 0 ? l.color : Ui.GREEN;
+        if (!plain && l.type == Live.CALL) glow = Ui.GREEN;
         if (bg == 4) { t = b = 0; }   // Clear: no background at all, only the content (with a soft shadow) and the glass rim if it is on
         else { float k = P.i("bgAlpha") / 100f; t = Ui.fade(t, k); b = Ui.fade(b, k); }
-        island.pill.glow = glow; island.pill.edge = P.b("glassEdge"); island.pill.artAlpha = bg == 4 ? 0 : P.i("bgAlpha"); island.pill.colors(t, b, art);
+        island.pill.glow = glow; island.pill.edge = !plain && P.b("glassEdge"); island.pill.artAlpha = bg == 4 ? 0 : P.i("bgAlpha"); island.pill.colors(t, b, art);
     }
 
     private void ensureIsland() {
@@ -438,9 +439,11 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
     private void hideMini() { if (miniShown) { try { wm.removeView(mini); } catch (Throwable ignored) { } miniShown = false; } }
 
     private final Runnable autoHideRun = () -> { autoHidden = true; render(); };
+    /** "no action at all": the idle island, the weather, or music that is paused (auto hide hides these after your time; anything new brings the island back) */
+    private static boolean inactive(Live l) { return l == null || l.type == Live.IDLE || l.type == Live.WEATHER || (l.type == Live.MUSIC && !l.playing); }
     private void autoHideLater(Live top) {
         H.removeCallbacks(autoHideRun);
-        if (!P.b("autoHide") || expanded || (top.type != Live.IDLE && top.type != Live.WEATHER)) return;
+        if (!P.b("autoHide") || expanded || !inactive(top)) return;
         if (P.b("keepNotif") && NotifService.I != null) { try { for (StatusBarNotification s : NotifService.I.getActiveNotifications()) if (s.isClearable() && !s.getPackageName().equals(getPackageName())) return; } catch (Throwable ignored) { } }
         H.postDelayed(autoHideRun, 1000L * Math.max(2, P.i("autoHideSec")));
     }
@@ -1070,7 +1073,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         try {
             android.os.StatFs fs = new android.os.StatFs(android.os.Environment.getDataDirectory().getPath());
             double free = fs.getAvailableBytes(), total = fs.getTotalBytes(); String day = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(new Date());
-            if (P.b("fStorage") && total > 0 && free / total < 0.08 && !day.equals(P.sp.getString("storageDay", ""))) { P.put("storageDay", day); alert("storage", String.format(java.util.Locale.US, "Storage almost full · %.1f GB free", free / 1e9), "lv:storage_full", Ui.ORANGE); }
+            if (P.b("fStorage") && total > 0 && free / total < 0.08 && !day.equals(P.s("storageDay"))) { P.put("storageDay", day); alert("storage", String.format(java.util.Locale.US, "Storage almost full · %.1f GB free", free / 1e9), "lv:storage_full", Ui.ORANGE); }
         } catch (Throwable ignored) { }
         H.postDelayed(this, 3 * 3600000L);
     } };
@@ -1146,7 +1149,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         if (!P.b("fAlarmNote")) return;
         int hr = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY); if (hr < 20 && hr >= 4) return;
         long t = nextAlarm(), now = System.currentTimeMillis(); if (t <= now || t - now > 16 * 3600000L) return;
-        String day = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(new Date(t)); if (day.equals(P.sp.getString("alarmSaid", ""))) return; P.put("alarmSaid", day);
+        String day = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(new Date(t)); if (day.equals(P.s("alarmSaid"))) return; P.put("alarmSaid", day);
         H.postDelayed(() -> alert("alarm", "Alarm " + DateFormat.getTimeInstance(DateFormat.SHORT).format(new Date(t)) + " · " + inText(t - now), "lv:alarm_clock", Ui.ORANGE), 1500);
     }
 
@@ -1477,9 +1480,9 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         stepL = new SensorEventListener() {
             @Override public void onSensorChanged(SensorEvent e) {
                 int total = (int) e.values[0]; String day = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(new Date());
-                if (!day.equals(P.sp.getString("stepDay", "")) || total < P.sp.getInt("stepBase", 0)) { P.put("stepDay", day); P.put("stepBase", total); }
-                int st = total - P.sp.getInt("stepBase", 0); if (st != steps) { steps = st; Live top = current(); if (top == null) render(); }
-                int goal = P.i("stepGoal"); if (goal > 0 && steps >= goal && !day.equals(P.sp.getString("goalDay", ""))) { P.put("goalDay", day); alert("steps", "Step goal reached · " + steps + " steps", "lv:steps", Ui.GREEN); }
+                if (!day.equals(P.s("stepDay")) || total < P.i("stepBase")) { P.put("stepDay", day); P.put("stepBase", total); }
+                int st = total - P.i("stepBase"); if (st != steps) { steps = st; Live top = current(); if (top == null) render(); }
+                int goal = P.i("stepGoal"); if (goal > 0 && steps >= goal && !day.equals(P.s("goalDay"))) { P.put("goalDay", day); alert("steps", "Step goal reached · " + steps + " steps", "lv:steps", Ui.GREEN); }
             }
             @Override public void onAccuracyChanged(Sensor s2, int a) { }
         };
@@ -1515,7 +1518,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         if (!P.b("rainAlert") || isRain(w.code)) return;
         for (int i = 0; i < Math.min(2, w.hours.size()); i++) if (isRain(w.hourCode.get(i))) {
             String key = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(new Date()) + w.hours.get(i);
-            if (key.equals(P.sp.getString("rainSaid", ""))) return; P.put("rainSaid", key);
+            if (key.equals(P.s("rainSaid"))) return; P.put("rainSaid", key);
             alert("rain", Feeds.sky(w.hourCode.get(i)) + " at " + w.hours.get(i), "lv:umbrella", Ui.BLUE); return;
         }
     }
@@ -1568,14 +1571,14 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
                 java.util.List<String> changed = Remote.sync(this);   // one small file (pics.json) for every picture folder
                 H.post(() -> {
                     Intent app = new Intent(this, MainActivity.class);
-                    if (u != null && P.sp.getLong("notifiedUpdate", 0) != u.code) {
+                    if (u != null && P.l("notifiedUpdate") != u.code) {
                         P.put("notifiedUpdate", u.code);
                         Live l = new Live("al:update", Live.ALERT); l.title = "Update " + u.name + " ready"; l.glyph = "↻"; l.color = Ui.BLUE; l.posted = System.currentTimeMillis(); l.until = l.posted + 6000; l.payload = new Intent(app).putExtra("page", "update"); put(l, false);
                         postNote("Liquid Notch " + u.name + " is ready", "Tap to update.", new Intent(app).putExtra("page", "update"));
                     }
                     long st = Remote.stamp(Remote.POPUP);
-                    if (changed.contains(Remote.POPUP) || P.sp.getLong("islandPopup", 0) == 0) {
-                        if (Remote.cached(this, Remote.POPUP) != null && st > P.l("seenPopup") && st != P.sp.getLong("islandPopup", 0)) {
+                    if (changed.contains(Remote.POPUP) || P.l("islandPopup") == 0) {
+                        if (Remote.cached(this, Remote.POPUP) != null && st > P.l("seenPopup") && st != P.l("islandPopup")) {
                             P.put("islandPopup", st); String msg = Remote.message(Remote.POPUP);
                             Live l = new Live("al:popup", Live.ALERT); l.title = msg.isEmpty() ? "New from Liquid Notch" : msg; l.glyph = "✦"; l.color = Ui.PURPLE; l.posted = System.currentTimeMillis(); l.until = l.posted + 6000; l.payload = app; put(l, false);
                         }

@@ -95,5 +95,7 @@
 
         <receiver android:name=".Receivers$Reminder" android:exported="false" />
         <receiver android:name=".Receivers$Install" android:exported="false" />
+        <!-- the downloaded update, handed to Android's own installer (read only, only update APKs) -->
+        <provider android:name=".ApkProvider" android:authorities="${applicationId}.apk" android:exported="false" android:grantUriPermissions="true" />
     </application>
 </manifest>

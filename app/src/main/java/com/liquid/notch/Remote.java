@@ -1,9 +1,7 @@
 package com.liquid.notch;
 
-import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageInstaller;
 import android.graphics.BitmapFactory;
 import android.graphics.ImageDecoder;
 import android.graphics.drawable.AnimatedImageDrawable;
@@ -14,7 +12,6 @@ import android.os.Build;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
-import java.io.OutputStream;
 
 /** Pictures and GIFs you upload to the repo folders (shown to every user), and app updates from the GitHub release. */
 final class Remote {
@@ -62,7 +59,7 @@ final class Remote {
             for (String folder : ALL) {
                 Feeds.Pic p = Feeds.picOf(folders.get(folder));
                 if (p == null) {   // nothing in the folder any more
-                    if (!P.sp.getString("pic:" + folder, "").isEmpty()) { File f = cached(c, folder); if (f != null) f.delete(); P.sp.edit().remove("pic:" + folder).remove("picStamp:" + folder).remove("picMsg:" + folder).apply(); changed.add(folder); }
+                    if (!P.s("pic:" + folder).isEmpty()) { File f = cached(c, folder); if (f != null) f.delete(); P.sp.edit().remove("pic:" + folder).remove("picStamp:" + folder).remove("picMsg:" + folder).apply(); changed.add(folder); }
                     continue;
                 }
                 if (p.stamp == stamp(folder) && cached(c, folder) != null) continue;
@@ -72,11 +69,11 @@ final class Remote {
         return changed;
     }
     static File cached(Context c, String folder) {
-        P.init(c); String n = P.sp.getString("pic:" + folder, ""); if (n.isEmpty()) return null;
+        P.init(c); String n = P.s("pic:" + folder); if (n.isEmpty()) return null;
         File f = new File(new File(c.getFilesDir(), "remote"), n); return f.exists() ? f : null;
     }
-    static long stamp(String folder) { return P.sp.getLong("picStamp:" + folder, 0); }
-    static String message(String folder) { return P.sp.getString("picMsg:" + folder, ""); }
+    static long stamp(String folder) { return P.l("picStamp:" + folder); }
+    static String message(String folder) { return P.s("picMsg:" + folder); }
 
     /** A GIF plays (Android 9+), other pictures show still */
     static Drawable drawable(Context c, File f) {
@@ -98,30 +95,70 @@ final class Remote {
         return u != null && u.code > BuildConfig.VERSION_CODE ? u : null;
     }
 
-    /** downloads and checks the APK; null when it failed */
+    // ---------------- updates (like Liquid Dark: one download at a time, every check before installing, Android's own installer) ----------------
+    private static final Object DL = new Object();
+    private static String fileId(Feeds.Update u) { return u.code + "-" + (u.sha256.length() >= 12 ? u.sha256.substring(0, 12) : "x"); }
+    static File apkFile(Context c, Feeds.Update u) { File d = new File(c.getFilesDir(), "update"); d.mkdirs(); return new File(d, "liquid-notch-" + fileId(u) + ".apk"); }
+
+    /** downloads the APK (only one download at a time: a second caller waits and gets the same file) and checks it; null when it failed */
     static File downloadApk(Context c, Feeds.Update u, Net.Progress p) {
-        File dir = new File(c.getFilesDir(), "update"); dir.mkdirs();
-        File f = new File(dir, "liquid-notch-" + u.code + ".apk");
-        if (f.exists() && u.sha256.equals(Net.sha256(f))) return f;
-        File[] old = dir.listFiles(); if (old != null) for (File o : old) o.delete();
-        if (!Net.download(u.apk, f, p)) return null;
-        if (!u.sha256.equals(Net.sha256(f))) { f.delete(); return null; }
-        return f;
+        synchronized (DL) {
+            File f = apkFile(c, u);
+            if (f.isFile() && verify(c, f, u) == null) return f;
+            File[] old = f.getParentFile().listFiles();   // other builds' files only: never the file being written for this one
+            if (old != null) for (File o : old) if (!o.getName().startsWith("liquid-notch-" + fileId(u))) o.delete();
+            f.delete();
+            if (!Net.download(u.apk, f, p)) return null;
+            String err = verify(c, f, u);
+            if (err != null) { android.util.Log.w("LiquidNotch", "update: " + err); f.delete(); return null; }
+            return f;
+        }
     }
 
-    static void install(Context c, File apk) throws Exception {
-        PackageInstaller pi = c.getPackageManager().getPackageInstaller();
-        PackageInstaller.SessionParams sp = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-        sp.setAppPackageName(c.getPackageName());
-        if (Build.VERSION.SDK_INT >= 31) sp.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
-        int id = pi.createSession(sp);
-        try (PackageInstaller.Session s = pi.openSession(id)) {
-            try (InputStream in = new FileInputStream(apk); OutputStream out = s.openWrite("base.apk", 0, apk.length())) {
-                byte[] b = new byte[65536]; int n; while ((n = in.read(b)) > 0) out.write(b, 0, n); s.fsync(out);
-            }
-            Intent i = new Intent(c, Receivers.Install.class);
-            PendingIntent pend = PendingIntent.getBroadcast(c, id, i, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
-            s.commit(pend.getIntentSender());
-        }
+    /** Liquid Dark's checks: null when the file is the complete, exact, newer Liquid Notch APK signed with the same key; otherwise what is wrong */
+    @SuppressWarnings("deprecation")
+    static String verify(Context c, File apk, Feeds.Update u) {
+        try {
+            if (!apk.isFile() || apk.length() < 100_000L) return "the download is missing or incomplete";
+            if (!u.sha256.isEmpty() && !u.sha256.equalsIgnoreCase(Net.sha256(apk))) return "the download failed its SHA-256 check";
+            android.content.pm.PackageManager pm = c.getPackageManager();
+            android.content.pm.PackageInfo a = pm.getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+            if (a == null || !c.getPackageName().equals(a.packageName)) return "the download is not a Liquid Notch APK";
+            long build = Build.VERSION.SDK_INT >= 28 ? a.getLongVersionCode() : a.versionCode;
+            if (u.code > 0 && build != u.code) return "the APK is build " + build + ", the update is " + u.code;
+            if (build <= installedCode(c)) return "the APK is not newer than the installed app";
+            if (!sameSigner(c, apk)) return "the APK is signed with a different key, so Android would refuse it";
+            return null;
+        } catch (Throwable e) { return "could not check the download: " + e.getMessage(); }
+    }
+    @SuppressWarnings("deprecation")
+    static long installedCode(Context c) {
+        try { android.content.pm.PackageInfo i = c.getPackageManager().getPackageInfo(c.getPackageName(), 0); return Build.VERSION.SDK_INT >= 28 ? i.getLongVersionCode() : i.versionCode; }
+        catch (Throwable e) { return BuildConfig.VERSION_CODE; }
+    }
+    /** same signing certificate as the installed app (unreadable = no objection: Android still decides, as in Liquid Dark) */
+    @SuppressWarnings("deprecation")
+    private static boolean sameSigner(Context c, File apk) {
+        try {
+            android.content.pm.PackageManager pm = c.getPackageManager(); int flag = android.content.pm.PackageManager.GET_SIGNATURES;
+            android.content.pm.Signature[] sa = pm.getPackageArchiveInfo(apk.getAbsolutePath(), flag).signatures, si = pm.getPackageInfo(c.getPackageName(), flag).signatures;
+            if (sa == null || si == null || sa.length == 0 || si.length == 0) return true;
+            for (android.content.pm.Signature x : sa) for (android.content.pm.Signature y : si) if (x.equals(y)) return true;
+            return false;
+        } catch (Throwable e) { return true; }
+    }
+    /** after an update: the APKs of this build or older (and their half downloads) are deleted */
+    static void cleanInstalled(Context c) {
+        try {
+            long inst = installedCode(c); File[] fs = new File(c.getFilesDir(), "update").listFiles(); if (fs == null) return;
+            for (File f : fs) { String n = f.getName(); if (!n.startsWith("liquid-notch-")) { f.delete(); continue; } long b; try { b = Long.parseLong(n.substring(13).split("[-.]")[0]); } catch (Exception e) { f.delete(); continue; } if (b <= inst) f.delete(); }
+        } catch (Throwable ignored) { }
+    }
+
+    /** Android's own installer screen for the checked APK, opened from the app you are looking at (never blocked like a background start) */
+    static void install(android.app.Activity a, File apk) {
+        Intent i = new Intent(Intent.ACTION_VIEW).setDataAndType(ApkProvider.uriFor(a, apk), "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true).putExtra(Intent.EXTRA_RETURN_RESULT, false);
+        a.startActivity(i);
     }
 }

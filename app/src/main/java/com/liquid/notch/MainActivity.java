@@ -54,6 +54,10 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         P.init(this);
+        new Thread(() -> {   // after an update: its APK files go, and the "update ready" note too when nothing newer is waiting
+            Remote.cleanInstalled(this);
+            if (P.l("notifiedUpdate") <= Remote.installedCode(this)) try { ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(42); } catch (Throwable ignored) { }
+        }, "clean").start();
         getWindow().setStatusBarColor(0xFF000000); getWindow().setNavigationBarColor(0xFF000000);
         web = new WebView(this);
         web.setBackgroundColor(0xFF000000);
@@ -84,7 +88,11 @@ public class MainActivity extends Activity {
     private String insets = "{\"top\":24,\"bottom\":16}";
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if ("update".equals(i.getStringExtra("page"))) checkUpdate(true); }
-    @Override protected void onResume() { super.onResume(); IslandService.guide(null); IslandService.permissionsChanged(); send("resume", "{}"); }
+    private volatile boolean shownNow;
+    @Override protected void onPause() { shownNow = false; super.onPause(); }
+    @Override protected void onResume() { super.onResume(); shownNow = true;
+        if (update != null && Remote.installedCode(this) >= update.code) { update = null; updateApk = null; }   // back from the installer with the new version: nothing left to update
+        IslandService.guide(null); IslandService.permissionsChanged(); send("resume", "{}"); }
     @Override protected void onDestroy() { if (web != null) { web.removeJavascriptInterface("LN"); web.destroy(); } super.onDestroy(); }
     @Override public void onBackPressed() {
         if (web == null) { super.onBackPressed(); return; }
@@ -253,7 +261,7 @@ public class MainActivity extends Activity {
             case "unhide": P.put("hideAll", false); P.put("hidePkgs", ""); NotifService.syncHideNow(); send("resume", "{}"); return "";
             case "retryUpdate": if (update != null) download(update); return "";
             case "install": h.post(this::install); return "";
-            case "installAuto": h.post(() -> { if (updateApk != null && getPackageManager().canRequestPackageInstalls()) install(); }); return "";   // the download finished while the app is open: open the installer by itself (no permission page by surprise; OK does that)
+            case "installAuto": h.post(() -> { if (shownNow && updateApk != null && (Build.VERSION.SDK_INT < 26 || getPackageManager().canRequestPackageInstalls())) install(); }); return "";   // the download finished while the app is open: open the installer by itself (no permission page by surprise; OK does that)
             case "copy": h.post(() -> ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Liquid Notch settings", P.export()))); return "";
             case "share": open(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, P.export()), "Liquid Notch settings")); return "";
             case "restore": { int n = P.restore(arg); IslandService.refresh(); return String.valueOf(n); }
@@ -326,17 +334,36 @@ public class MainActivity extends Activity {
             download(u);
         }).start();
     }
+    /** one download at a time (the check every second, the hourly check and OK used to start several at once, and they broke each other's file) */
+    private final java.util.concurrent.atomic.AtomicBoolean downloading = new java.util.concurrent.atomic.AtomicBoolean();
     private void download(final Feeds.Update u) {
+        if (updateApk != null && update != null && update.code == u.code) { send("updateReady", "{}"); return; }
+        if (!downloading.compareAndSet(false, true)) return;
         new Thread(() -> {
-            final int[] last = {-1};
-            File f = Remote.downloadApk(this, u, (done, total) -> { if (total > 0) { int pc = (int) (done * 100 / total); if (pc != last[0]) { last[0] = pc; send("updateProgress", String.valueOf(pc)); } } });
-            updateApk = f; send(f == null ? "updateFailed" : "updateReady", "{}");
-        }).start();
+            try {
+                final int[] last = {-1};
+                File f = Remote.downloadApk(this, u, (done, total) -> { if (total > 0) { int pc = (int) Math.min(99, done * 100 / total); if (pc != last[0]) { last[0] = pc; send("updateProgress", String.valueOf(pc)); } } });
+                updateApk = f; send(f == null ? "updateFailed" : "updateReady", "{}");
+            } catch (Throwable e) { updateApk = null; send("updateFailed", "{}"); }
+            finally { downloading.set(false); }
+        }, "update").start();
     }
+    /** OK: every check again, then Android's own installer screen (like Liquid Dark). Your settings stay. */
+    private volatile boolean installing;
     private void install() {
-        if (updateApk == null) { if (update != null) download(update); return; }
-        if (!getPackageManager().canRequestPackageInstalls()) { toast("Allow Liquid Notch to install updates, then tap OK again"); open(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()))); return; }
-        try { Remote.install(this, updateApk); toast("Installing…"); } catch (Throwable e) { toast("Could not start the installer: " + e.getMessage()); }
+        if (update == null) return;
+        if (updateApk == null) { download(update); return; }
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) { toast("Allow Liquid Notch to install updates, then tap OK again"); open(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()))); return; }
+        if (installing) return; installing = true;
+        final File f = updateApk; final Feeds.Update u = update;
+        new Thread(() -> {
+            String err = Remote.verify(this, f, u);
+            h.post(() -> {
+                installing = false;
+                if (err != null) { updateApk = null; f.delete(); toast("Downloading the update again (" + err + ")"); send("updateProgress", "0"); download(u); return; }
+                try { Remote.install(this, f); } catch (Throwable e) { toast("Could not open the installer: " + e.getMessage()); send("updateReady", "{}"); }
+            });
+        }, "verify").start();
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) { super.onRequestPermissionsResult(code, p, r); IslandService.permissionsChanged(); send("resume", "{}"); }
