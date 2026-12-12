@@ -241,7 +241,7 @@ public class MainActivity extends Activity {
                 }).start();
                 return "";
             }
-            case "finish": h.post(() -> finishAndRemoveTask()); return "";   // "Allow restricted settings" only shows when you open App info yourself
+            case "finish": h.post(this::goHomeAndClose); return "";   // "Allow restricted settings" only shows when you open App info yourself
             case "guide": IslandService.guide(arg.isEmpty() ? null : arg); return "";   // the island tells you what to switch on while you are in Settings
             case "demo": if (!IslandService.running()) toast("Turn on the island first (Setup › Accessibility)"); else IslandService.demo(arg); return "";
             case "refetch": IslandService.refetch(); return "";
@@ -252,6 +252,7 @@ public class MainActivity extends Activity {
             case "unhide": P.put("hideAll", false); P.put("hidePkgs", ""); NotifService.syncHideNow(); send("resume", "{}"); return "";
             case "retryUpdate": if (update != null) download(update); return "";
             case "install": h.post(this::install); return "";
+            case "installAuto": h.post(() -> { if (updateApk != null && getPackageManager().canRequestPackageInstalls()) install(); }); return "";   // the download finished while the app is open: open the installer by itself (no permission page by surprise; OK does that)
             case "copy": h.post(() -> ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Liquid Notch settings", P.export()))); return "";
             case "share": open(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, P.export()), "Liquid Notch settings")); return "";
             case "restore": { int n = P.restore(arg); IslandService.refresh(); return String.valueOf(n); }
@@ -333,7 +334,7 @@ public class MainActivity extends Activity {
     }
     private void install() {
         if (updateApk == null) { if (update != null) download(update); return; }
-        if (!getPackageManager().canRequestPackageInstalls()) { toast("Allow Liquid Notch to install updates, then tap Install again"); open(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()))); return; }
+        if (!getPackageManager().canRequestPackageInstalls()) { toast("Allow Liquid Notch to install updates, then tap OK again"); open(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()))); return; }
         try { Remote.install(this, updateApk); toast("Installing…"); } catch (Throwable e) { toast("Could not start the installer: " + e.getMessage()); }
     }
 
@@ -351,5 +352,16 @@ public class MainActivity extends Activity {
         }
         if (req == 14) { if (res == RESULT_OK) { toast("Linked. Choose the apps below."); NotifService.syncHideNow(); } else toast("Not linked"); }
         send("resume", "{}");
+    }
+
+    // Accessibility step 2 ("OK"): show the HOME SCREEN first, then close. Closing alone makes Android show the previous app (e.g. YouTube) instead of home.
+    void goHomeAndClose() {
+        try {
+            Intent home = new Intent(Intent.ACTION_MAIN);
+            home.addCategory(Intent.CATEGORY_HOME);
+            home.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(home);
+        } catch (Throwable ignored) { }
+        try { finishAndRemoveTask(); } catch (Throwable t) { try { moveTaskToBack(true); } catch (Throwable ignored) { } }
     }
 }

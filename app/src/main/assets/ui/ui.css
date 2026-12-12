@@ -226,3 +226,7 @@ canvas.wxscene{display:block;width:100%;height:auto;border-radius:22px}
 .gshot{display:block;width:72%;max-width:270px;margin:4px auto 16px;border-radius:16px;box-shadow:0 0 0 2px color-mix(in srgb,var(--g) 60%,transparent),0 10px 28px color-mix(in srgb,var(--g) 25%,transparent)}
 .gwarn{border-radius:18px;padding:12px 14px;margin:6px 0 16px;line-height:1.4;background:linear-gradient(135deg,rgba(255,69,58,.16),rgba(255,159,10,.10));box-shadow:inset 0 0 0 1px rgba(255,159,10,.35)}
 .gwarn .gshot{margin-top:10px}
+
+/* Update card: only your GIF and the Install button. The automatic download fills the button with green; it can be tapped when the download is done. */
+.btn.ubtn{position:relative;overflow:hidden;background:linear-gradient(90deg,var(--c-green) var(--p,0%),rgba(255,255,255,.12) var(--p,0%));transition:background .4s,opacity .3s}
+.btn.ubtn:disabled{opacity:.8;color:rgba(255,255,255,.85)}

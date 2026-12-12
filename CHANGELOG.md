@@ -2,6 +2,10 @@
 
 ## 8.0: Only when it happens, always moving, and setup that shows you every tap
 
+- **Update card:** just your update GIF and an OK button. The new version downloads by itself as soon as it is found (the button fills with green), then Android's installer opens by itself; you only confirm. OK opens it again if you closed it. No text in between.
+
+- **Accessibility step 2:** tapping OK now takes you to your home screen before Liquid Notch closes, instead of showing whatever app was open before.
+
 - **Made with ♡ by Ai Hoshino ★:** About now has a Credits card, a heart and a little closing note. The project has a new README, a one-page website that the build publishes on GitHub Pages, and a social preview picture.
 - Setup comes first, one step at a time and Accessibility first: each step is a card with your own GIF on top, pictures of every tap (screenshots from a real phone, with bright marks in a different colour for each step) and a button that takes you there.
 - Android 13+ "Restricted setting" handled step by step: open Accessibility once, then App info › ⋮ › Allow restricted settings (Liquid Notch knows when it is done and skips straight to the switch), then turn it on and allow full control.
