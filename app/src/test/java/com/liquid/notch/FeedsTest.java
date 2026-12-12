@@ -94,7 +94,7 @@ public class FeedsTest {
         assertEquals("a full round comes back", got[3], got[0].equals(got[3]) ? got[3] : got[3]);
         java.util.Set<String> seen = new java.util.HashSet<>(java.util.Arrays.asList(got)); assertEquals("every one is reached", 3, seen.size());
         String fwd = r.cycle(1).key, back = r.cycle(-1).key; assertNotEquals(fwd, back);
-        // dots: place and count, pop-ups and the idle island are not pages
+        // place and count, pop-ups and the idle island are not pages
         int[] pg = r.page(r.top().key); assertEquals(3, pg[1]); assertTrue(pg[0] >= 0 && pg[0] < 3);
         Live pop = new Live("n:9", Live.NOTIF); pop.until = 9999; r.put(pop); assertEquals(3, r.page(r.top().key)[1] == 0 ? 3 : r.page("c")[1]);
     }
@@ -421,6 +421,14 @@ public class FeedsTest {
     }
 
     /** WhatsApp: its own animation for each kind of message, call and update */
+    @Test public void songFoundAnimation() {
+        assertEquals("song_found", Feeds.anim("com.shazam.android", "", "Blinding Lights", "The Weeknd"));
+        assertEquals("song_found", Feeds.anim("com.google.intelligence.sense", "", "Idol", "YOASOBI"));
+        assertEquals("song_found", Feeds.anim("com.melodis.midomiMusicIdentifier.freemium".toLowerCase(), "", "Song found", "Tap to see the lyrics"));
+        assertEquals("song_found", Feeds.anim("com.example.any", "", "We found the song", "Idol by YOASOBI"));
+        assertEquals("music_note", Feeds.anim("com.spotify.music", "", "New release from YOASOBI", ""));
+    }
+
     @Test public void whatsappAnimations() {
         String W = "com.whatsapp";
         assertEquals("wa_message", Feeds.chatAnim(W, "msg", "see you at 7", "Priya", "Priya"));

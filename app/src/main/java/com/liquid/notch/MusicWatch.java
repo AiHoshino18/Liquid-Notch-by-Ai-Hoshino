@@ -8,6 +8,7 @@ import android.graphics.Bitmap;
 import android.graphics.drawable.Drawable;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
+import android.media.session.MediaSession;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
 import android.os.Handler;
@@ -25,7 +26,7 @@ import java.util.List;
 final class MusicWatch {
     private static MusicWatch W;
     private final Context c; private final Handler h = new Handler(Looper.getMainLooper());
-    private MediaSessionManager msm; MediaController mc; private MediaController.Callback mcb;
+    private MediaSessionManager msm; MediaController mc;
     private Bitmap lastArt; private Object lastBlur; private int lastArtColor;
     private final MediaSessionManager.OnActiveSessionsChangedListener onChange = this::sessions;
 
@@ -37,9 +38,11 @@ final class MusicWatch {
         W.h.post(W::attach);
     }
     /** settings changed (music on / off, blocked players …): show again with the new settings */
-    static void refresh() { if (W != null) W.h.post(W::push); }
+    static void refresh() { if (W != null) W.h.post(() -> { if (!W.choose()) W.push(); }); }
     /** the player the island shows now (null = none) */
     static MediaController current() { return W == null ? null : W.mc; }
+    /** every player Android has open now (for the buttons, when the one the island showed has just gone) */
+    static List<MediaController> players() { return W == null ? new java.util.ArrayList<>() : new java.util.ArrayList<>(W.all.values()); }
 
     private boolean attached;
     private void attach() {
@@ -51,21 +54,59 @@ final class MusicWatch {
         } catch (Throwable e) { attached = false; }   // notification access is off: nothing to watch yet
     }
 
+    /*
+     * Every player has its own watcher, not only the one the island shows. Android tells "the list of players changed" only when a
+     * player opens or closes, NOT when you press play in another one: with Liquid Dark and Spotify (or Bitchord, Apple Music …) both
+     * open, the island used to stay on whichever it saw first, and its buttons and progress line went to that player. Now the island
+     * follows the player that started playing last, the moment it starts.
+     */
+    private final java.util.Map<MediaSession.Token, MediaController> all = new java.util.HashMap<>();
+    private final java.util.Map<MediaSession.Token, MediaController.Callback> cbs = new java.util.HashMap<>();
+    private final java.util.Map<MediaSession.Token, Long> startedAt = new java.util.HashMap<>();
+    private static boolean on(PlaybackState st) { return st != null && (st.getState() == PlaybackState.STATE_PLAYING || st.getState() == PlaybackState.STATE_BUFFERING || st.getState() == PlaybackState.STATE_CONNECTING); }
+
     private void sessions(List<MediaController> list) {
         if (list == null) return;
-        MediaController pick = null;
-        for (MediaController c : list) { if (P.inSet("musicBlock", c.getPackageName())) continue; PlaybackState st = c.getPlaybackState(); if (st != null && st.getState() == PlaybackState.STATE_PLAYING) { pick = c; break; } if (pick == null) pick = c; }
-        if (pick != null && mc != null && pick.getSessionToken().equals(mc.getSessionToken())) { push(); return; }
-        try { if (mc != null && mcb != null) mc.unregisterCallback(mcb); } catch (Throwable ignored) { }
-        mc = pick;
-        if (mc == null) { IslandService.removeKey("music"); return; }
-        mcb = new MediaController.Callback() {
-            @Override public void onPlaybackStateChanged(PlaybackState state) { push(); }
-            @Override public void onMetadataChanged(MediaMetadata metadata) { push(); }
-            @Override public void onSessionDestroyed() { IslandService.removeKey("music"); mc = null; if (msm != null) try { sessions(msm.getActiveSessions(new ComponentName(c, NotifService.class))); } catch (Throwable ignored) { } }
-        };
-        mc.registerCallback(mcb, h);
-        push();
+        java.util.Set<MediaSession.Token> now = new java.util.HashSet<>();
+        for (final MediaController m : list) {
+            final MediaSession.Token tk = m.getSessionToken(); now.add(tk);
+            if (all.containsKey(tk)) continue;
+            all.put(tk, m); if (on(m.getPlaybackState())) startedAt.put(tk, SystemClock.elapsedRealtime());
+            MediaController.Callback cb = new MediaController.Callback() {
+                @Override public void onPlaybackStateChanged(PlaybackState state) {
+                    boolean was = isOn.contains(tk);
+                    if (on(state)) { if (!was) startedAt.put(tk, SystemClock.elapsedRealtime()); isOn.add(tk); } else isOn.remove(tk);
+                    if (mc != null && tk.equals(mc.getSessionToken())) { if (!choose()) push(); } else if (on(state) && !was) choose();
+                }
+                @Override public void onMetadataChanged(MediaMetadata metadata) { if (mc != null && tk.equals(mc.getSessionToken())) push(); }
+                @Override public void onSessionDestroyed() { drop(tk); choose(); }
+            };
+            cbs.put(tk, cb); if (on(m.getPlaybackState())) isOn.add(tk);
+            try { m.registerCallback(cb, h); } catch (Throwable ignored) { }
+        }
+        for (MediaSession.Token tk : new java.util.ArrayList<>(all.keySet())) if (!now.contains(tk)) drop(tk);
+        if (!choose()) push();
+    }
+    private final java.util.Set<MediaSession.Token> isOn = new java.util.HashSet<>();
+    private void drop(MediaSession.Token tk) {
+        MediaController m = all.remove(tk); MediaController.Callback cb = cbs.remove(tk); startedAt.remove(tk); isOn.remove(tk);
+        if (m != null && cb != null) try { m.unregisterCallback(cb); } catch (Throwable ignored) { }
+        if (mc != null && tk.equals(mc.getSessionToken())) mc = null;
+    }
+    /** pick the player to show: the one playing that started last; nothing playing = the one that played last (it stays, paused). @return true when it changed (and was shown) */
+    private boolean choose() {
+        MediaController best = null; long bestT = -1; boolean bestOn = false;
+        for (java.util.Map.Entry<MediaSession.Token, MediaController> e : all.entrySet()) {
+            MediaController m = e.getValue(); if (P.inSet("musicBlock", m.getPackageName())) continue;
+            boolean o = isOn.contains(e.getKey()); Long t = startedAt.get(e.getKey()); long tt = t == null ? 0 : t;
+            if (best == null || (o && !bestOn) || (o == bestOn && tt > bestT)) { best = m; bestT = tt; bestOn = o; }
+        }
+        if (best != null && !bestOn && mc != null && all.containsKey(mc.getSessionToken()) && !P.inSet("musicBlock", mc.getPackageName())) best = mc;   // nothing plays: keep the one you see
+        boolean changed = best == null ? mc != null : mc == null || !best.getSessionToken().equals(mc.getSessionToken());
+        mc = best;
+        if (mc == null) { IslandService.removeKey("music"); return true; }
+        if (changed) push();
+        return changed;
     }
 
     void push() {

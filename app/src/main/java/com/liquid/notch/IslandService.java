@@ -353,9 +353,9 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
 
         boolean ex = expanded && top.key.equals(expKey);
         String sig = top.type + "|" + top.key + "|" + ex + "|" + top.title + "|" + top.text + "|" + top.sub + "|" + top.glyph + "|" + top.extra + "|" + top.album + "|" + top.color + "|" + top.ringing + "|" + top.chronoBase + "|" + (top.payload == null ? 0 : System.identityHashCode(top.payload)) + "|" + (top.icon != null) + "|" + (top.art != null);
-        { int[] pg = engine.page(top.key); island.pill.pages(pg[0], Engine.swipeable(top) && !Engine.popup(top) ? pg[1] : 0); }   // the dots: which live activity this is, of how many
         Cards.Card c = island.card;
         boolean same = c != null && c.key.equals(top.key) && c.type == top.type && c.expanded == ex;
+        if (!same && c != null && island.touching()) { waitTouch = true; return; }   // a finger is on the island: swap the card when it lifts (a press is never lost)
         if (same && !forceRebuild && (sig.equals(lastSig) || c.bind != null)) { if (c.bind != null) c.bind.bind(top); }
         else { c = ex ? Cards.expanded(this, top, this, screenW, screenH) : Cards.compact(this, top, this, screenW); island.setCard(c); }
         forceRebuild = false; lastSig = sig;
@@ -541,6 +541,8 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         if (dir == IslandView.DOWN) { if (P.i("gSwipeDown") == 1 && l != null) expand(l.key); else if (P.i("gSwipeDown") == 2 && P.b("quick")) openQuick(); }
     }
     @Override public void outside() { collapse(); }
+    private boolean waitTouch;
+    @Override public void touchEnd() { if (waitTouch) { waitTouch = false; render(); } }
     @Override public boolean doubleTapOn() { return P.i("gDouble") != 0; }
     @Override public boolean volumeDragAllowed() { Live l = current(); return !expanded && l != null && l.type == Live.MUSIC && P.b("musicVolPress"); }
     @Override public void volumeDrag(int steps) {

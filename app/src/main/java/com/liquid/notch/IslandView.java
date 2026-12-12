@@ -13,6 +13,7 @@ import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.os.Build;
+import android.os.SystemClock;
 import android.view.Choreographer;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
@@ -31,7 +32,7 @@ import android.widget.SeekBar;
  *  - the second island splits off as a liquid drop: a gooey bridge stretches between the two and snaps
  *  The window is only as big as the island (plus a small margin), so the rest of the screen stays touchable. */
 final class IslandView extends FrameLayout implements Choreographer.FrameCallback {
-    interface Host { void tap(); void doubleTap(); void longPress(); void swipe(int dir); void outside(); void windowSize(int w, int h); void volumeDrag(int steps); boolean volumeDragAllowed(); boolean doubleTapOn(); void bubbleTap(); void fastFrames(boolean on); }
+    interface Host { void tap(); void doubleTap(); void longPress(); void swipe(int dir); void outside(); void windowSize(int w, int h); void volumeDrag(int steps); boolean volumeDragAllowed(); boolean doubleTapOn(); void bubbleTap(); void fastFrames(boolean on); void touchEnd(); }
     static final int LEFT = 0, RIGHT = 1, UP = 2, DOWN = 3;
 
     /** A damped spring set the way Apple describes it: duration (s) and bounce (0 = none, 0.3 = lively). */
@@ -191,7 +192,7 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
     }
 
     @Override protected void onLayout(boolean changed, int left, int top, int right, int bottom) { layoutAll(); }
-    @Override protected void onDetachedFromWindow() { super.onDetachedFromWindow(); Choreographer.getInstance().removeFrameCallback(this); if (animating) { animating = false; host.fastFrames(false); } }
+    @Override protected void onDetachedFromWindow() { super.onDetachedFromWindow(); fingerAt = 0; Choreographer.getInstance().removeFrameCallback(this); if (animating) { animating = false; host.fastFrames(false); } }
 
     // ---------------- content: blur morph ----------------
     /** set before a swipe: 1 = the next one comes in from the right, -1 = from the left (0 = no slide) */
@@ -218,16 +219,19 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
     }
 
     // ---------------- touch ----------------
+    /** when the finger went down on the island (0 = no finger): the card under it is not swapped until it lifts, so no press is lost */
+    private long fingerAt;
+    boolean touching() { return fingerAt != 0 && SystemClock.uptimeMillis() - fingerAt < 8000; }
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
         int act = e.getActionMasked();
         if (act == MotionEvent.ACTION_OUTSIDE) { host.outside(); return true; }
-        if (act == MotionEvent.ACTION_DOWN) {
+        if (act == MotionEvent.ACTION_DOWN) { fingerAt = SystemClock.uptimeMillis();
             downInPill = e.getX() >= pill.getLeft() && e.getX() <= pill.getRight() && e.getY() >= pill.getTop() && e.getY() <= pill.getBottom();
             blockGesture = !downInPill || interactiveAt(pill, e.getX() - pill.getLeft(), e.getY() - pill.getTop()); dragging = false;
             if (downInPill && !blockGesture) pressed(true);
         }
         if (downInPill) gd.onTouchEvent(e);
-        if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) pressed(false);
+        if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) { pressed(false); if (fingerAt != 0) { fingerAt = 0; post(host::touchEnd); } }
         if (dragging) {
             if (act == MotionEvent.ACTION_MOVE) { int s = (int) ((e.getX() - dragX) / Ui.dp(18)); if (s != dragSteps) { host.volumeDrag(s - dragSteps); dragSteps = s; } }
             if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) dragging = false;
@@ -260,19 +264,6 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
             e.setStyle(Paint.Style.STROKE);
         }
         void colors(int t, int b, Bitmap a) { top = t; bottom = b; art = a; invalidate(); }
-        /** dots at the bottom edge when there is more than one live activity to swipe between */
-        int page, pages; private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
-        void pages(int at, int n) { if (at != page || n != pages) { page = at; pages = n; invalidate(); } }
-        @Override protected void dispatchDraw(Canvas c) {
-            super.dispatchDraw(c);
-            if (pages < 2 || !P.b("pageDots")) return;
-            int n = Math.min(pages, 7), first = Math.max(0, Math.min(page - n / 2, pages - n));
-            float r = Ui.dp(2.1f), gap = Ui.dp(7), wOn = Ui.dp(9), tot = (n - 1) * gap + (wOn - 2 * r), x = getWidth() / 2f - tot / 2f, y = getHeight() - Ui.dp(4.5f);
-            for (int i = 0; i < n; i++) {
-                boolean on = first + i == page; dot.setColor(on ? 0xE6FFFFFF : 0x59FFFFFF);
-                if (on) { c.drawRoundRect(x - r, y - r, x - r + wOn, y + r, r, r, dot); x += wOn - 2 * r + gap; } else { c.drawCircle(x, y, r, dot); x += gap; }
-            }
-        }
         @Override protected void onDraw(Canvas c) {
             float W = getWidth(), H = getHeight(); rf.set(0, 0, W, H);
             if (art != null && !art.isRecycled() && art.getWidth() > 0 && art.getHeight() > 0) {

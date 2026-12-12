@@ -21,22 +21,24 @@ import java.util.List;
 final class Media {
     private Media() { }
 
-    /** the player behind this music item: the one it came with, or (if that one is gone) the live session of the same app */
+    /** the player behind this music item: the one it came with while it is still open, otherwise the open player of the same app (the playing one first) */
     static MediaController controller(Context c, Live l) {
+        List<MediaController> list = MusicWatch.players();
+        if (list.isEmpty()) try { MediaSessionManager msm = (MediaSessionManager) c.getSystemService(Context.MEDIA_SESSION_SERVICE); list = msm.getActiveSessions(new ComponentName(c, NotifService.class)); } catch (Throwable ignored) { }
         if (l != null && l.payload instanceof MediaController) {
             MediaController m = (MediaController) l.payload;
-            try { if (m.getPlaybackState() != null) return m; } catch (Throwable ignored) { }
+            for (MediaController x : list) if (x.getSessionToken().equals(m.getSessionToken())) return x;
+            if (list.isEmpty()) try { if (m.getPlaybackState() != null) return m; } catch (Throwable ignored) { }
         }
-        try {
-            MediaSessionManager msm = (MediaSessionManager) c.getSystemService(Context.MEDIA_SESSION_SERVICE);
-            List<MediaController> list = msm.getActiveSessions(new ComponentName(c, NotifService.class));   // works while notification access is on, even if the listener is not bound this second
-            MediaController any = null;
-            for (MediaController m : list) {
-                if (l != null && m.getPackageName().equals(l.pkg)) return m;
-                PlaybackState st = m.getPlaybackState(); if (any == null || (st != null && st.getState() == PlaybackState.STATE_PLAYING)) any = m;
-            }
-            return l == null || l.pkg.isEmpty() ? any : null;
-        } catch (Throwable e) { return MusicWatch.current(); }
+        MediaController same = null, any = null;
+        for (MediaController m : list) {
+            PlaybackState st = m.getPlaybackState(); boolean on = st != null && st.getState() == PlaybackState.STATE_PLAYING;
+            if (l != null && m.getPackageName().equals(l.pkg) && (same == null || on)) same = m;
+            if (any == null || on) any = m;
+        }
+        if (same != null) return same;
+        if (l == null || l.pkg.isEmpty()) { MediaController cur = MusicWatch.current(); return cur != null ? cur : any; }
+        return null;
     }
 
     /** where the song is now (ms), counting the time since the player last said */
@@ -51,10 +53,34 @@ final class Media {
         long a = st.getActions(); return a == 0 || (a & action) != 0;   // some players report no actions at all: then simply try
     }
     private static void key(Context c, MediaController m, int code) {
-        KeyEvent down = new KeyEvent(KeyEvent.ACTION_DOWN, code), up = new KeyEvent(KeyEvent.ACTION_UP, code);
+        long now = SystemClock.uptimeMillis();
+        KeyEvent down = new KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0), up = new KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0);
         boolean ok = false;
         if (m != null) try { ok = m.dispatchMediaButtonEvent(down); m.dispatchMediaButtonEvent(up); } catch (Throwable ignored) { }
         if (!ok) try { AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE); am.dispatchMediaKeyEvent(down); am.dispatchMediaKeyEvent(up); } catch (Throwable ignored) { }
+    }
+    private static final android.os.Handler H = new android.os.Handler(android.os.Looper.getMainLooper());
+    private static String songOf(MediaController m) { try { android.media.MediaMetadata md = m.getMetadata(); return md == null ? "" : md.getDescription().getTitle() + "|" + md.getDescription().getSubtitle(); } catch (Throwable e) { return ""; } }
+    private static int stateOf(MediaController m) { try { PlaybackState st = m.getPlaybackState(); return st == null ? -1 : st.getState(); } catch (Throwable e) { return -1; } }
+    /**
+     * Some players say they take a control but ignore it from other apps (or only listen to media keys). So after each press we look
+     * again: if nothing changed, the same press goes once more as a media key to that very player. Play, Pause, Next and Previous keys
+     * are exact (not "toggle"), so a second try can never undo the first.
+     */
+    private static void verify(final Context c, final MediaController m, final String what, final long seekTo) {
+        final int st0 = stateOf(m); final String song0 = songOf(m);
+        H.postDelayed(() -> {
+            try {
+                int st = stateOf(m); String song = songOf(m);
+                switch (what) {
+                    case "play": if (st != PlaybackState.STATE_PLAYING && st != PlaybackState.STATE_BUFFERING && st != PlaybackState.STATE_CONNECTING) key(c, m, KeyEvent.KEYCODE_MEDIA_PLAY); break;
+                    case "pause": if (st == PlaybackState.STATE_PLAYING || st == PlaybackState.STATE_BUFFERING) key(c, m, KeyEvent.KEYCODE_MEDIA_PAUSE); break;
+                    case "next": case "prev": if (st == st0 && song.equals(song0) && st != PlaybackState.STATE_SKIPPING_TO_NEXT && st != PlaybackState.STATE_SKIPPING_TO_PREVIOUS && st != PlaybackState.STATE_BUFFERING)
+                        key(c, m, "next".equals(what) ? KeyEvent.KEYCODE_MEDIA_NEXT : KeyEvent.KEYCODE_MEDIA_PREVIOUS); break;
+                    case "seek": if (seekTo >= 0 && Math.abs(position(m) - seekTo) > 4000) m.getTransportControls().seekTo(seekTo); break;   // a second ask (some players drop a seek that comes while they load)
+                }
+            } catch (Throwable ignored) { }
+        }, "next".equals(what) || "prev".equals(what) ? 1300 : 750);
     }
 
     /**
@@ -74,16 +100,16 @@ final class Media {
         MediaController.TransportControls t = m.getTransportControls();
         try {
             switch (what) {
-                case "play": if (can(m, PlaybackState.ACTION_PLAY)) t.play(); else key(c, m, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE); return -1;
-                case "pause": if (can(m, PlaybackState.ACTION_PAUSE)) t.pause(); else key(c, m, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE); return -1;
+                case "play": if (can(m, PlaybackState.ACTION_PLAY) || can(m, PlaybackState.ACTION_PLAY_PAUSE)) t.play(); else key(c, m, KeyEvent.KEYCODE_MEDIA_PLAY); verify(c, m, what, -1); return -1;
+                case "pause": if (can(m, PlaybackState.ACTION_PAUSE) || can(m, PlaybackState.ACTION_PLAY_PAUSE)) t.pause(); else key(c, m, KeyEvent.KEYCODE_MEDIA_PAUSE); verify(c, m, what, -1); return -1;
                 case "toggle": { PlaybackState st = m.getPlaybackState(); boolean on = st != null && (st.getState() == PlaybackState.STATE_PLAYING || st.getState() == PlaybackState.STATE_BUFFERING); return control(c, l, on ? "pause" : "play", null); }
-                case "next": if (can(m, PlaybackState.ACTION_SKIP_TO_NEXT)) t.skipToNext(); else key(c, m, KeyEvent.KEYCODE_MEDIA_NEXT); return -1;
-                case "prev": if (can(m, PlaybackState.ACTION_SKIP_TO_PREVIOUS)) t.skipToPrevious(); else key(c, m, KeyEvent.KEYCODE_MEDIA_PREVIOUS); return -1;
-                case "seek": { long to = Math.max(0, arg instanceof Number ? ((Number) arg).longValue() : 0); t.seekTo(to); return to; }
+                case "next": if (can(m, PlaybackState.ACTION_SKIP_TO_NEXT)) t.skipToNext(); else key(c, m, KeyEvent.KEYCODE_MEDIA_NEXT); verify(c, m, what, -1); return -1;
+                case "prev": if (can(m, PlaybackState.ACTION_SKIP_TO_PREVIOUS)) t.skipToPrevious(); else key(c, m, KeyEvent.KEYCODE_MEDIA_PREVIOUS); verify(c, m, what, -1); return -1;
+                case "seek": { long to = Math.max(0, arg instanceof Number ? ((Number) arg).longValue() : 0); t.seekTo(to); verify(c, m, what, to); return to; }
                 case "rew": case "ffw": {
                     long dur = m.getMetadata() != null ? m.getMetadata().getLong(android.media.MediaMetadata.METADATA_KEY_DURATION) : 0;
                     long to = position(m) + ("ffw".equals(what) ? 10000 : -10000); to = Math.max(0, dur > 0 ? Math.min(to, dur - 500) : to);
-                    if (can(m, PlaybackState.ACTION_SEEK_TO)) { t.seekTo(to); return to; }
+                    if (can(m, PlaybackState.ACTION_SEEK_TO)) { t.seekTo(to); verify(c, m, "seek", to); return to; }
                     if ("ffw".equals(what)) { if (can(m, PlaybackState.ACTION_FAST_FORWARD)) t.fastForward(); else key(c, m, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD); }
                     else { if (can(m, PlaybackState.ACTION_REWIND)) t.rewind(); else key(c, m, KeyEvent.KEYCODE_MEDIA_REWIND); }
                     return -1; }

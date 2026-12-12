@@ -252,7 +252,7 @@ final class Feeds {
             {"memories|new photos|photos?\\b|album", "photo"}, {"movie|cinema|showtime|multiplex|imax\\b|film\\b", "film"}, {"new season|season \\d|new episode|episode\\b|now streaming|tv show|on tv\\b", "tv"}, {"new video|uploaded a video|premiere|watch now", "video"}, {"podcast", "podcast"}, {"audiobook|chapter\\b", "audiobook"},
             {"breaking news|breaking:|news\\b|headline", "news"}, {"level up|leveled up|levelled up|new level|rewards? (unlocked|earned|ready)|daily reward|game\\b|games\\b|tournament|match found", "game"}, {"won\\b|winner|achievement|trophy|badge\\b", "trophy"},
             {"class\\b|assignment|homework|exams?\\b|lesson|course\\b|quiz\\b", "school"}, {"doorbell|someone is at|at your door", "doorbell"}, {"motion detected|camera detected|smart home|lights (on|off|turned)", "smart_home"},
-            {"translat", "translate"}, {"qr code|scan (the|this|to)\\b", "qr"}, {"watch battery|your watch", "watch"}, {"rocket|liftoff|launch (today|tonight|window)", "rocket"},
+            {"song (found|recognized|recognised|identified)|we found (the|your) song|is playing near you|tap to see lyrics", "song_found"}, {"translat", "translate"}, {"qr code|scan (the|this|to)\\b", "qr"}, {"watch battery|your watch", "watch"}, {"rocket|liftoff|launch (today|tonight|window)", "rocket"},
     };
     /** app kinds → animation, matched on the package name */
     private static final String[][] ANIM_APPS = {
@@ -263,7 +263,8 @@ final class Feeds {
             {"netflix|primevideo|amazon.avod|hotstar|jiocinema|sonyliv|zee5|disney|hulu|hbo|max\\.|appletv|googletv|tvlauncher", "tv"},
             {"bt\\.bms|bookmyshow|pvr|inox|cinepolis|fandango|atom\\.tickets|district", "film"},
             {"youtube|mxplayer|twitch|vimeo", "video"},
-            {"spotify|music|gaana|saavn|wynk|soundcloud|deezer|tidal|shazam", "music_note"},
+            {"shazam|soundhound|intelligence\\.sense|nowplaying|ambientmusic|songfinder|aha\\.music", "song_found"},   // a song was recognised
+            {"spotify|music|gaana|saavn|wynk|soundcloud|deezer|tidal", "music_note"},
             {"swiggy|zomato|ubereats|doordash|dunzo|zepto|blinkit|grofers|bigbasket|instamart|grubhub|deliveroo|foodpanda", "delivery_food"},
             {"ubercab|uber\\.|olacabs|ola\\.|rapido|lyft|bolt|blablacar|careem|grab", "ride"},
             {"amazon\\.mshop|amazon\\.in|flipkart|myntra|meesho|ajio|nykaa|shopsy|ebay|aliexpress|shein|temu|etsy|walmart|tatacliq|jiomart", "package"},
@@ -501,6 +502,7 @@ final class Feeds {
         if ("package".equals(app) && ("delivery_food".equals(hit) || "ride".equals(hit))) hit = "out_for_delivery";
         else if ("delivery_food".equals(app) && ("ride".equals(hit) || "package".equals(hit) || "map".equals(hit))) hit = "delivery_food";
         else if ("ride".equals(app) && ("delivery_food".equals(hit) || "map".equals(hit))) hit = "ride";
+        else if ("song_found".equals(app) && ("music_note".equals(hit) || "live".equals(hit) || "video".equals(hit))) hit = "song_found";   // Shazam, SoundHound, Now Playing: a song was found
         if (("email".equals(category) || "email".equals(app)) && !EMAIL_OK.contains(hit)) hit = "email";
         if (hit.isEmpty()) hit = app;
         if (hit.isEmpty() && "msg".equals(category)) hit = "message";

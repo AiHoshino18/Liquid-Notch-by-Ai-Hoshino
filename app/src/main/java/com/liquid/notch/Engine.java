@@ -61,9 +61,9 @@ final class Engine {
         if (l.type == Live.CHARGE && System.currentTimeMillis() - l.posted > 8000) return Live.MUSIC * 10 + 5;   // charging stays all the way, but behind music after its first moments
         return l.type * 10;
     }
-    /** the order without your pick (dots and swiping go round this) */
+    /** the order without your pick (swiping goes round this) */
     private List<Live> natural() { String was = pinned; pinned = null; List<Live> o = ordered(); pinned = was; List<Live> out = new ArrayList<>(); for (Live x : o) if (swipeable(x) && !popup(x)) out.add(x); return out; }
-    /** for the dots under the island: {this one's place, how many} (how many = 0 or 1: no dots) */
+    /** {this one's place, how many} among the live activities you can swipe between */
     int[] page(String key) { List<Live> n = natural(); for (int i = 0; i < n.size(); i++) if (n.get(i).key.equals(key)) return new int[]{i, n.size()}; return new int[]{0, 0}; }
 
     Live top() { List<Live> o = ordered(); return o.isEmpty() ? null : o.get(0); }

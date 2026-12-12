@@ -17,7 +17,7 @@ final class P {
     static {
         // island
         d("enabled", true, "style", 0, "w", 112, "h", 32, "x", 0, "y", 0, "radius", 100, "bigRadius", 34, "autoExpand", true, "expandAmt", 40,
-          "dual", true, "bounce", true, "speed", 100, "haptic", true, "hapticStrength", 1, "hapticTaps", true, "hapticAlerts", true, "pageDots", true, "animSwap", "", "idleShow", true, "idleInfo", 0, "hideLock", false, "lockPrivacy", true,
+          "dual", true, "bounce", true, "speed", 100, "haptic", true, "hapticStrength", 1, "hapticTaps", true, "hapticAlerts", true, "animSwap", "", "idleShow", true, "idleInfo", 0, "hideLock", false, "lockPrivacy", true,
           "autoHide", false, "autoHideSec", 10, "mini", false, "miniSize", 14, "keepNotif", false, "hideFg", false, "hideFull", false, "hideLand", false,
           "hideApps", "", "showLand", true, "aWidth", 120, "gDouble", 0, "ringMode", 0, "ringWidth", 3, "ringGap", 4, "ringColor", 0);
         // look

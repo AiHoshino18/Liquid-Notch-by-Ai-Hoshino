@@ -495,7 +495,7 @@ final class Cards {
         LinearLayout sr = Ui.row(c); sr.setPadding(0, Ui.dp(10), 0, 0);
         final TextView t0 = t(c, "0:00", 11, false, 0.6f), t1 = t(c, mmss(l.max), 11, false, 0.6f);
         final SeekBar sb = new SeekBar(c); Ui.tintSeek(sb); sb.setMax(Math.max(1, l.max)); sb.setProgress((int) musicPos(l)); sb.setPadding(Ui.dp(12), 0, Ui.dp(12), 0);
-        sr.setGravity(Gravity.CENTER_VERTICAL); sr.addView(t0); sr.addView(sb, new LinearLayout.LayoutParams(0, Ui.dp(36), 1)); sr.addView(t1); card.addView(sr);   // a tall touch area: a tap anywhere on or near the line moves the song there
+        sr.setGravity(Gravity.CENTER_VERTICAL); sr.addView(t0); sr.addView(sb, new LinearLayout.LayoutParams(0, Ui.dp(40), 1)); sr.addView(t1); card.addView(sr); sb.setEnabled(l.max > 0); if (l.max <= 0) t1.setText("–:––");   // a tall touch area: a tap anywhere on or near the line moves the song there
         final boolean[] drag = {false};
         sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar s, int v, boolean u) { if (u) t0.setText(mmss(v)); }
@@ -523,7 +523,7 @@ final class Cards {
         card.post(tick);
         card.bind = n -> {
             card.tag = n; title.setText(n.title); artist.setText(n.text); album.setText(n.album); album.setVisibility(n.album.isEmpty() ? View.GONE : View.VISIBLE); setImg(art, n.art != null ? n.art : n.icon);
-            sb.setMax(Math.max(1, n.max)); t1.setText(mmss(n.max)); if (w != null) w.set(n.playing, P.i("waveColor") != 0 ? P.i("waveColor") : (n.color != 0 ? n.color : Ui.CYAN));
+            sb.setMax(Math.max(1, n.max)); t1.setText(n.max > 0 ? mmss(n.max) : "–:––"); sb.setEnabled(n.max > 0);   // a player that has not said how long the song is yet: the line waits for it if (w != null) w.set(n.playing, P.i("waveColor") != 0 ? P.i("waveColor") : (n.color != 0 ? n.color : Ui.CYAN));
             View g = ((LinearLayout) pp[0]).getChildAt(0); if (g instanceof Glyph) ((Glyph) g).set(n.playing ? Glyph.PAUSE : Glyph.PLAY);
         };
     }
