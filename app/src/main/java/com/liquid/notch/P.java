@@ -26,7 +26,7 @@ final class P {
         // notifications
         d("notif", true, "notifSec", 5, "notifExpand", false, "notifBlock", "", "notifOngoing", true, "notifSilent", true, "notifDedupe", true, "notifDnd", true);
         // music
-        d("music", true, "musicVolPress", false, "musicArtBg", true, "musicSkip", true, "musicOnlyAudio", false, "musicBlock", "", "wave", 0, "waveColor", 0, "musicWave", true, "musicPausedMin", 5);
+        d("music", true, "musicVolPress", false, "musicArtBg", true, "musicOnlyAudio", false, "musicBlock", "", "wave", 0, "waveColor", 0, "musicWave", true, "musicPausedMin", 5);
         // calls
         d("call", true, "callAfter", true, "callReminder", true, "callBlock", "", "callBlockHidden", false, "smsReplies",
           "Can't talk now. I'll call you back soon.\nI'm on my way.\nPlease text me.\nIn a meeting, call you later.");

@@ -495,23 +495,17 @@ final class Cards {
         LinearLayout sr = Ui.row(c); sr.setPadding(0, Ui.dp(10), 0, 0);
         final TextView t0 = t(c, "0:00", 11, false, 0.6f), t1 = t(c, mmss(l.max), 11, false, 0.6f);
         final SeekBar sb = new SeekBar(c); Ui.tintSeek(sb); sb.setMax(Math.max(1, l.max)); sb.setProgress((int) musicPos(l)); sb.setPadding(Ui.dp(12), 0, Ui.dp(12), 0);
-        sr.setGravity(Gravity.CENTER_VERTICAL); sr.addView(t0); sr.addView(sb, new LinearLayout.LayoutParams(0, Ui.dp(40), 1)); sr.addView(t1); card.addView(sr); sb.setEnabled(l.max > 0); if (l.max <= 0) t1.setText("–:––");   // a tall touch area: a tap anywhere on or near the line moves the song there
+        sb.setThumb(null); sb.setTag("show"); sb.setOnTouchListener((v, e) -> true);   // the playing line only shows where the song is: it can not be moved
+        sr.setGravity(Gravity.CENTER_VERTICAL); sr.addView(t0); sr.addView(sb, new LinearLayout.LayoutParams(0, Ui.dp(24), 1)); sr.addView(t1); card.addView(sr); if (l.max <= 0) t1.setText("–:––");   // a tall touch area: a tap anywhere on or near the line moves the song there
         final boolean[] drag = {false};
-        sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            public void onProgressChanged(SeekBar s, int v, boolean u) { if (u) t0.setText(mmss(v)); }
-            public void onStartTrackingTouch(SeekBar s) { drag[0] = true; }
-            public void onStopTrackingTouch(SeekBar s) { drag[0] = false; a.act(card.tag, "seek", (long) s.getProgress()); }
-        });
 
         LinearLayout ctl = Ui.row(c); ctl.setGravity(Gravity.CENTER); ctl.setPadding(0, Ui.dp(8), 0, 0);
-        int f = fg(); boolean skip = P.b("musicSkip");
-        if (skip) ctl.addView(btn(c, Glyph.REW, 0, f, 42, v -> a.act(card.tag, "rew", null)));
+        int f = fg();
         ctl.addView(btn(c, Glyph.PREV, 0, f, 46, v -> a.act(card.tag, "prev", null)));
         final View[] pp = new View[1];
         pp[0] = btn(c, l.playing ? Glyph.PAUSE : Glyph.PLAY, 0x26FFFFFF, f, 56, v -> a.act(card.tag, card.tag.playing ? "pause" : "play", null));
         ctl.addView(pp[0], Ui.margins(new LinearLayout.LayoutParams(Ui.dp(56), Ui.dp(56)), 14, 0, 14, 0));
         ctl.addView(btn(c, Glyph.NEXT, 0, f, 46, v -> a.act(card.tag, "next", null)));
-        if (skip) ctl.addView(btn(c, Glyph.FFW, 0, f, 42, v -> a.act(card.tag, "ffw", null)));
         card.addView(ctl);
 
         card.tag = l;
@@ -523,7 +517,7 @@ final class Cards {
         card.post(tick);
         card.bind = n -> {
             card.tag = n; title.setText(n.title); artist.setText(n.text); album.setText(n.album); album.setVisibility(n.album.isEmpty() ? View.GONE : View.VISIBLE); setImg(art, n.art != null ? n.art : n.icon);
-            sb.setMax(Math.max(1, n.max)); t1.setText(n.max > 0 ? mmss(n.max) : "–:––"); sb.setEnabled(n.max > 0);   // a player that has not said how long the song is yet: the line waits for it if (w != null) w.set(n.playing, P.i("waveColor") != 0 ? P.i("waveColor") : (n.color != 0 ? n.color : Ui.CYAN));
+            sb.setMax(Math.max(1, n.max)); t1.setText(n.max > 0 ? mmss(n.max) : "–:––");   // a player that has not said how long the song is yet: the line waits for it if (w != null) w.set(n.playing, P.i("waveColor") != 0 ? P.i("waveColor") : (n.color != 0 ? n.color : Ui.CYAN));
             View g = ((LinearLayout) pp[0]).getChildAt(0); if (g instanceof Glyph) ((Glyph) g).set(n.playing ? Glyph.PAUSE : Glyph.PLAY);
         };
     }

@@ -12,7 +12,7 @@ import android.view.KeyEvent;
 import java.util.List;
 
 /**
- * Music buttons that work with every player: play / pause, previous / next, -10 s / +10 s and the progress line.
+ * Music buttons that work with every player: play / pause, previous / next.
  * Each press goes to the very player the island shows (not to "whatever the notification listener holds right now",
  * which was empty or another app after Android briefly unbound the listener: then nothing happened and the line jumped back).
  * When a player does not offer a control directly, the same press is sent the other ways players understand

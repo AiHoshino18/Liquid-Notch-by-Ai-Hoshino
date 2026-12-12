@@ -249,7 +249,7 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
             for (int i = g.getChildCount() - 1; i >= 0; i--) { View ch = g.getChildAt(i); if (interactiveAt(ch, x - ch.getLeft() + g.getScrollX(), y - ch.getTop() + g.getScrollY())) return true; }
             return false;
         }
-        return v instanceof SeekBar || v instanceof EditText || v.isClickable();
+        return (v instanceof SeekBar && !"show".equals(v.getTag())) || v instanceof EditText || v.isClickable();   // the music line only shows: a tap there opens / closes like the rest
     }
 
     // ---------------- the pill itself ----------------
