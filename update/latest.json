@@ -1,0 +1,9 @@
+{
+ "versionCode": 1797076712,
+ "versionName": "8.0",
+ "apk": "https://github.com/AiHoshino18/Liquid-Notch-by-Ai-Hoshino/releases/download/latest/liquid-notch-1797076712.apk",
+ "sha256": "d705ca24c347d8e39ee1e5036acd4e78bea836c237f653c0591fe9ec804835df",
+ "size": 1052510,
+ "notes": "- **Made with \u2661 by Ai Hoshino \u2605:** About now has a Credits card, a heart and a little closing note. The project has a new README, a one-page website that the build publishes on GitHub Pages, and a social preview picture.\n- Setup comes first, one step at a time and Accessibility first: each step is a card with your own GIF on top, pictures of every tap (screenshots from a real phone, with bright marks in a different colour for each step) and a button that takes you there.\n- Android 13+ \"Restricted setting\" handled step by step: open Accessibility once, then App info \u203a \u22ee \u203a Allow restricted settings (Liquid Notch knows when it is done and skips straight to the switch), then turn it on and allow full control.\n- Cards never clash: one card at a time, in order (an update first, then the setup steps, then your popup), never under the splash and never while you are in Settings for a step. Not now only skips a step until you open the app again; then it asks again, and once Accessibility is on each card takes you straight to the next setting.\n- Then Notification access, Run in the background (with Battery usage \u203a Allow background activity for OnePlus, Oppo, Realme, Xiaomi, Vivo, Samsung) and No double pop-ups (full notification control); once Accessibility is on, the island tells you what to tap while you are in Settings.\n- A new version is found right away too: an open Liquid Notch checks for updates every 1000 ms (closed: when it opens, and the island every 6 hours), downloads it, ch",
+ "fingerprint": "9cf4768ecb03c5f5"
+}
