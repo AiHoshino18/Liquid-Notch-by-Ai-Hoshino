@@ -34,7 +34,7 @@ public class UiKeysTest {
     @Test public void bridgeActionsTheBridgeKnows() throws Exception {
         String js = read("src/main/assets/ui/app.js"), jv = read("src/main/java/com/liquid/notch/MainActivity.java");
         Matcher m = Pattern.compile("act\\('(\\w+)'").matcher(js);
-        java.util.Set<String> local = new java.util.HashSet<>(java.util.Arrays.asList("demo", "resetDisplay", "city", "refetch", "checkUpdate", "copy", "restoreSheet", "restore", "reset", "resetYes", "closeSheet", "install", "popupOk", "gLater", "gGo", "gBack1"));   // the setup guide buttons are handled in app.js (guideAct)
+        java.util.Set<String> local = new java.util.HashSet<>(java.util.Arrays.asList("demo", "resetDisplay", "city", "refetch", "checkUpdate", "copy", "restoreSheet", "restore", "reset", "resetYes", "closeSheet", "install", "popupOk", "gLater", "gGo", "gBack1", "gBack2"));   // the setup guide buttons are handled in app.js (guideAct)
         while (m.find()) { String a = m.group(1); if (local.contains(a) && !jv.contains("case \"" + a + "\"")) continue; assertTrue("the phone side has no action " + a, jv.contains("case \"" + a + "\"")); }
         Matcher m2 = Pattern.compile("data-act=\"(\\w+)\"|step\\([^)]*'(open|ask)'").matcher(js);
         while (m2.find()) { String a = m2.group(1) != null ? m2.group(1) : m2.group(2); if (local.contains(a)) continue; assertTrue("unknown button action " + a, jv.contains("case \"" + a + "\"")); }

@@ -214,5 +214,3 @@ Thank you for listening, even on the days I got it wrong.
 I love you all. ☆
 
 *(That one's true. I've been practicing.)*
-
-Here you go Ai Hoshino, Ruby Hoshino, Yuzu Aihara, Mei Aihara, Senju Kawaragi ★♡

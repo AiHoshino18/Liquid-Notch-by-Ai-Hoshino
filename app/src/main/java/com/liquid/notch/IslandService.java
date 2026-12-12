@@ -98,7 +98,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         registerAll();
         listenCalls();
         startProbe();
-        feedsIfChanged(); H.postDelayed(this::remoteRun, 20000);
+        feedsIfChanged(); H.postDelayed(this::remoteRun, 2000);
         startExtras();
         render();
     }
@@ -1556,27 +1556,35 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         if (live.size() > 1) H.postDelayed(rotate, 1000L * Math.max(3, P.i("sportRotate")));
     }
 
-    /** every 6 hours: a new app version, or a new picture message from the repo */
+    /** every 1000 ms while the screen is on (open or closed app): a new app version, or a new picture message from the repo. One check at a time; nothing while the screen is off. */
+    private final java.util.concurrent.atomic.AtomicBoolean remoteBusy = new java.util.concurrent.atomic.AtomicBoolean();
     private void remoteRun() {
+        H.removeCallbacks(remoteTick); H.postDelayed(remoteTick, 1000L);
+        boolean screenOn = true; try { screenOn = ((android.os.PowerManager) getSystemService(POWER_SERVICE)).isInteractive(); } catch (Throwable ignored) { }
+        if (!screenOn || !remoteBusy.compareAndSet(false, true)) return;
         net.execute(() -> {
-            Feeds.Update u = Remote.checkUpdate();
-            File pop = Remote.fetch(this, Remote.POPUP);
-            H.post(() -> {
-                Intent app = new Intent(this, MainActivity.class);
-                if (u != null && P.sp.getLong("notifiedUpdate", 0) != u.code) {
-                    P.put("notifiedUpdate", u.code);
-                    Live l = new Live("al:update", Live.ALERT); l.title = "Update " + u.name + " ready"; l.glyph = "↻"; l.color = Ui.BLUE; l.posted = System.currentTimeMillis(); l.until = l.posted + 6000; l.payload = new Intent(app).putExtra("page", "update"); put(l, false);
-                    postNote("Liquid Notch " + u.name + " is ready", "Tap to update.", new Intent(app).putExtra("page", "update"));
-                }
-                long st = Remote.stamp(Remote.POPUP);
-                if (pop != null && st > P.l("seenPopup") && st != P.sp.getLong("islandPopup", 0)) {
-                    P.put("islandPopup", st); String msg = Remote.message(Remote.POPUP);
-                    Live l = new Live("al:popup", Live.ALERT); l.title = msg.isEmpty() ? "New from Liquid Notch" : msg; l.glyph = "✦"; l.color = Ui.PURPLE; l.posted = System.currentTimeMillis(); l.until = l.posted + 6000; l.payload = app; put(l, false);
-                }
-            });
+            try {
+                Feeds.Update u = Remote.checkUpdate();
+                java.util.List<String> changed = Remote.sync(this);   // one small file (pics.json) for every picture folder
+                H.post(() -> {
+                    Intent app = new Intent(this, MainActivity.class);
+                    if (u != null && P.sp.getLong("notifiedUpdate", 0) != u.code) {
+                        P.put("notifiedUpdate", u.code);
+                        Live l = new Live("al:update", Live.ALERT); l.title = "Update " + u.name + " ready"; l.glyph = "↻"; l.color = Ui.BLUE; l.posted = System.currentTimeMillis(); l.until = l.posted + 6000; l.payload = new Intent(app).putExtra("page", "update"); put(l, false);
+                        postNote("Liquid Notch " + u.name + " is ready", "Tap to update.", new Intent(app).putExtra("page", "update"));
+                    }
+                    long st = Remote.stamp(Remote.POPUP);
+                    if (changed.contains(Remote.POPUP) || P.sp.getLong("islandPopup", 0) == 0) {
+                        if (Remote.cached(this, Remote.POPUP) != null && st > P.l("seenPopup") && st != P.sp.getLong("islandPopup", 0)) {
+                            P.put("islandPopup", st); String msg = Remote.message(Remote.POPUP);
+                            Live l = new Live("al:popup", Live.ALERT); l.title = msg.isEmpty() ? "New from Liquid Notch" : msg; l.glyph = "✦"; l.color = Ui.PURPLE; l.posted = System.currentTimeMillis(); l.until = l.posted + 6000; l.payload = app; put(l, false);
+                        }
+                    }
+                });
+            } finally { remoteBusy.set(false); }
         });
-        H.postDelayed(this::remoteRun, 6 * 3600000L);
     }
+    private final Runnable remoteTick = this::remoteRun;
     private void postNote(String title, String text, Intent i) {
         try {
             Receivers.channels(this);

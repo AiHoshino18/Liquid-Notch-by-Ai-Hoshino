@@ -2,6 +2,8 @@
 
 ## 8.0: Only when it happens, always moving, and setup that shows you every tap
 
+- **Accessibility setup can go back:** the last card has Back to step 2 (switch greyed out?) and Back to step 1, like Liquid Dark.
+
 - **Update card:** just your update GIF and an OK button. The new version downloads by itself as soon as it is found (the button fills with green), then Android's installer opens by itself; you only confirm. OK opens it again if you closed it. No text in between.
 
 - **Accessibility step 2:** tapping OK now takes you to your home screen before Liquid Notch closes, instead of showing whatever app was open before.
@@ -11,7 +13,7 @@
 - Android 13+ "Restricted setting" handled step by step: open Accessibility once, then App info › ⋮ › Allow restricted settings (Liquid Notch knows when it is done and skips straight to the switch), then turn it on and allow full control.
 - Cards never clash: one card at a time, in order (an update first, then the setup steps, then your popup), never under the splash and never while you are in Settings for a step. Not now only skips a step until you open the app again; then it asks again, and once Accessibility is on each card takes you straight to the next setting.
 - Then Notification access, Run in the background (with Battery usage › Allow background activity for OnePlus, Oppo, Realme, Xiaomi, Vivo, Samsung) and No double pop-ups (full notification control); once Accessibility is on, the island tells you what to tap while you are in Settings.
-- A new version is found right away too: an open Liquid Notch checks for updates every 1000 ms (closed: when it opens, and the island every 6 hours), downloads it, checks it and shows the Update ready card with your update GIF; tap Install and your settings stay.
+- A new version is found right away too: an open Liquid Notch checks for updates every 1000 ms (closed too: the island checks every 1000 ms while the screen is on), downloads it, checks it and shows the Update ready card with your update GIF; tap Install and your settings stay.
 - Every picture and GIF changes right away: an open Liquid Notch checks one small file on GitHub every 1000 ms; every place a picture shows (the four setup cards, splash, popup, update card, About logo and credits, Notch disappears) swaps to your new upload at once, even inside a card that is already open, and shows nothing the moment its folder is emptied.
 - Three new picture folders for those steps: accessibility-gif-pic, notification-access-gif-pic and full-control-gif-pic (background-allow-gif-pic is used on its step too); resend works for them.
 - New app logo, splash and GitHub profile picture; a new logo still builds a new APK by itself, so every phone updates.
