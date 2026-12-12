@@ -16,7 +16,7 @@ on:
       resend:
         description: "Send a picture again to everybody (the same picture is fine)"
         type: choice
-        options: ["nothing", "notification popup", "update popup", "splash", "accessibility", "notification access", "background allow", "full control", "credits", "app logo", "all"]
+        options: ["nothing", "notification popup", "update popup", "splash", "accessibility", "notification access", "background allow", "background activity", "full control", "credits", "app logo", "all"]
         default: "nothing"
       force_rebuild:
         description: "Build a new APK even if the app did not change"
