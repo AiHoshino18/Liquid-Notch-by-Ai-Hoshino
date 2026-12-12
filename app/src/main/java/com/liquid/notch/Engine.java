@@ -16,8 +16,14 @@ final class Engine {
     boolean put(Live l) {
         Live old = items.get(l.key);
         items.put(l.key, l);
+        // a NEW live activity (music starting, a download, a timer, plugging in …) comes to the front; swipe to go back to the one you had
+        if (old == null && l.until <= 0 && swipeable(l) && l.type != Live.CHARGE) pinned = l.key;
         return old == null || !old.sameAs(l);
     }
+    /** things you can swipe between (not a ringing call or an open panel, not the idle island) */
+    static boolean swipeable(Live l) { return l.type > Live.QUICK && l.type != Live.IDLE && l.type != Live.UNLOCK; }
+    /** a pop-up that comes and goes by itself (a notification, an alert) */
+    static boolean popup(Live l) { return l.until > 0 && (l.type == Live.NOTIF || l.type == Live.ALERT || l.type == Live.UNLOCK || l.type == Live.BT); }
     boolean remove(String key) { if (key.equals(pinned)) pinned = null; return items.remove(key) != null; }
     Live get(String key) { return items.get(key); }
     boolean has(int type) { for (Live l : items.values()) if (l.type == type) return true; return false; }
@@ -48,10 +54,17 @@ final class Engine {
         return l;
     }
     private int rank(Live l) {
-        if (l.type <= Live.QUICK) return l.type - 100;
-        if (l.key.equals(pinned)) return -50;
-        return l.type;
+        if (l.type <= Live.QUICK) return (l.type - 100) * 10;
+        if (popup(l)) return -600;
+        if (l.type == Live.CHARGE && System.currentTimeMillis() - l.posted <= 8000) return -550;   // just plugged in: shows first for a moment, like a pop-up   // a pop-up passes in front, then the island goes back to yours
+        if (l.key.equals(pinned)) return -500;
+        if (l.type == Live.CHARGE && System.currentTimeMillis() - l.posted > 8000) return Live.MUSIC * 10 + 5;   // charging stays all the way, but behind music after its first moments
+        return l.type * 10;
     }
+    /** the order without your pick (dots and swiping go round this) */
+    private List<Live> natural() { String was = pinned; pinned = null; List<Live> o = ordered(); pinned = was; List<Live> out = new ArrayList<>(); for (Live x : o) if (swipeable(x) && !popup(x)) out.add(x); return out; }
+    /** for the dots under the island: {this one's place, how many} (how many = 0 or 1: no dots) */
+    int[] page(String key) { List<Live> n = natural(); for (int i = 0; i < n.size(); i++) if (n.get(i).key.equals(key)) return new int[]{i, n.size()}; return new int[]{0, 0}; }
 
     Live top() { List<Live> o = ordered(); return o.isEmpty() ? null : o.get(0); }
 
@@ -68,13 +81,16 @@ final class Engine {
 
     /** Swipe: bring the next (dir > 0) or previous item to the front. Goes round all of them (not just the first two). */
     Live cycle(int dir) {
-        List<Live> o = ordered(); if (o.size() < 2) return o.isEmpty() ? null : o.get(0);
+        List<Live> o = ordered(); if (o.isEmpty()) return null;
         if (o.get(0).type <= Live.QUICK) return o.get(0);   // a ringing call or open panel cannot be swiped away
-        String cur = o.get(0).key, was = pinned; pinned = null;
-        List<Live> nat = ordered(); pinned = was;          // the natural order, without the pin
-        int idx = 0; for (int i = 0; i < nat.size(); i++) if (nat.get(i).key.equals(cur)) idx = i;
-        int n = nat.size(), next = ((idx + (dir > 0 ? 1 : -1)) % n + n) % n;
-        Live l = nat.get(next); pinned = next == 0 ? null : l.key;
+        if (popup(o.get(0))) items.remove(o.get(0).key);   // swiping a passing pop-up sends it away
+        if (o.get(0).type == Live.CHARGE) o.get(0).posted = Math.min(o.get(0).posted, System.currentTimeMillis() - 9000);   // swiped past the "just plugged in" moment: charging goes back in line
+        List<Live> nat = natural(); if (nat.isEmpty()) return null;
+        String cur = o.get(0).key; int idx = -1; for (int i = 0; i < nat.size(); i++) if (nat.get(i).key.equals(cur)) idx = i;
+        if (idx < 0) { idx = 0; for (int i = 0; i < nat.size(); i++) if (nat.get(i).key.equals(pinned)) idx = i; if (pinned == null || nat.size() == 1) { pinned = nat.get(0).key; return nat.get(0); } }
+        int n = nat.size(); if (n < 2) return nat.get(0);
+        int next = ((idx + (dir > 0 ? 1 : -1)) % n + n) % n;
+        Live l = nat.get(next); pinned = l.key;   // stays on the one you swiped to
         return l;
     }
 }

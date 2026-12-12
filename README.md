@@ -158,15 +158,18 @@ It works with the apps you already use. Install it, follow the cards (Accessibil
 ## What it does
 
 - **Notifications:** pop in with a spring, open, reply in place, use the app's own buttons, swipe away. Private on the lock screen, blocked apps, colour per app. Only real news pops up: not when an app re-posts the same thing, adds your own reply or brings back a message you already saw. Do Not Disturb is respected.
-- **Music:** big player with album cover, song, artist and album, blurred background, wave (bars, line, dots), seek bar, ±10 s, long-press volume.
+- **Music:** big player with album cover, song, artist and album, blurred background, wave (bars, line, dots), seek bar, ±10 s, long-press volume. Every button works with every music app (play / pause, previous / next, ±10 s, and the progress line: tap anywhere and the song goes there). The wave bars can be turned off.
 - **Calls:** incoming and ongoing calls, answer, decline, speaker, mute, end; after a call: missed, declined, no answer or the real talk time from the call log, quick text, call back, reminders.
-- **Charging:** 11 charging styles, wireless and fast charging, a full-screen animation, low and critical battery the moment it drops, fully charged (also on phones that stop at 80–85%), battery info page.
-- **Live animations:** 311, drawn in code at full speed and always moving, in bright colours that blend smoothly. Each is picked by the app that sent the notification and its own wording, never by a friend's words in a chat.
+- **Charging:** 11 charging styles, wireless and fast charging, a full-screen animation, low and critical battery the moment it drops, fully charged (also on phones that stop at 80–85%), battery info page. Charging stays until you unplug, with a liquid default animation (waves, rising bubbles, a light running round the ring).
+- **Live animations:** 311, drawn in code at full speed and always moving, in bright colours that blend smoothly. Each is picked by the app that sent the notification and its own wording, never by a friend's words in a chat. Tap any in the gallery to pick another one for it, or turn it off.
 - **Uploads and downloads:** the animation itself fills with its colours like liquid. An Instagram story fills its own story ring as it posts.
 - **Social apps:** 133 animations for Instagram, Snapchat, Discord, Telegram, Messenger and WhatsApp.
 - **Smart Island:** OTP codes shown big with Copy, payments, timers and focus timer, calendar countdown, goals and wickets, weather, step goal, water reminder, internet speed, apps installed and updated.
 - **Phone events:** sound mode, headphones, Bluetooth, Wi-Fi ↔ mobile data, VPN, no internet and back online, airplane mode, DND, NFC, auto-rotate, camera and mic in use (never for face unlock), torch, storage, hot and cooled down.
 - **Quick Controls:** torch, Wi-Fi, Bluetooth, DND, sound, rotate, screenshot, lock, power menu, brightness, volume, app shortcuts.
+- **Live activities side by side:** music, charging, a timer, a download… swipe the island left or right (small or open) to go between them, with dots underneath. The one you swipe to stays; something new pops up in front and you can swipe back.
+- **Haptics:** a little vibration for a long press, a tap, a swipe, the buttons and pop-ups. Light, medium or strong, or off.
+- **Taps go to the right place:** a story, a chat, an order, an event: every tap, button and reply uses the notification as it is right now, and the island's own alerts open the setting they are about.
 - **Island look:** size, position, pill or notch shape, roundness, liquid glass, colour, gradient or clear, dual notch, a plain island with no colours (just black or clear), auto hide when nothing happens (also while music is paused, optional) with a mini notch, hide in apps, full screen, landscape or the lock screen.
 - **No double pop-ups:** link once, choose apps, and their system pop-up turns off. The notification still rings and stays in the shade.
 

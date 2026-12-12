@@ -79,7 +79,7 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
             @Override public boolean onDoubleTap(MotionEvent e) { if (!blockGesture && host.doubleTapOn()) host.doubleTap(); return true; }
             @Override public void onLongPress(MotionEvent e) {
                 if (blockGesture) return;
-                if (host.volumeDragAllowed()) { dragging = true; dragX = e.getX(); dragSteps = 0; pill.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); }
+                if (host.volumeDragAllowed()) { dragging = true; dragX = e.getX(); dragSteps = 0; Haptic.buzz(getContext(), Haptic.LONG); }
                 else { pressed(false); host.longPress(); }
             }
             @Override public boolean onFling(MotionEvent a, MotionEvent b, float vx, float vy) {
@@ -194,18 +194,21 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
     @Override protected void onDetachedFromWindow() { super.onDetachedFromWindow(); Choreographer.getInstance().removeFrameCallback(this); if (animating) { animating = false; host.fastFrames(false); } }
 
     // ---------------- content: blur morph ----------------
+    /** set before a swipe: 1 = the next one comes in from the right, -1 = from the left (0 = no slide) */
+    int slide;
     void setCard(Cards.Card nc) {
-        final Cards.Card old = card; card = nc;
+        final Cards.Card old = card; card = nc; final float sx = slide * Ui.dp(38); slide = 0;
         if (old != null) {
             ValueAnimator out = ValueAnimator.ofFloat(0, 1); out.setDuration(170);
-            out.addUpdateListener(a -> { float f = (float) a.getAnimatedValue(); old.setAlpha(1 - f); old.setScaleX(1 - 0.07f * f); old.setScaleY(1 - 0.07f * f); blur(old, f * 14); });
+            out.addUpdateListener(a -> { float f = (float) a.getAnimatedValue(); old.setAlpha(1 - f); old.setScaleX(1 - 0.07f * f); old.setScaleY(1 - 0.07f * f); old.setTranslationX(-sx * f); blur(old, f * 14); });
             out.addListener(new android.animation.AnimatorListenerAdapter() { @Override public void onAnimationEnd(android.animation.Animator a) { pill.removeView(old); } });
             out.start();
         }
         nc.setAlpha(0); pill.addView(nc, new LayoutParams(nc.prefW, ViewGroup.LayoutParams.WRAP_CONTENT));
         final Interpolator pop = new SpringCurve(0.22f);
         ValueAnimator in = ValueAnimator.ofFloat(0, 1); in.setDuration(420); in.setStartDelay(old == null ? 0 : 70);
-        in.addUpdateListener(a -> { float t = a.getAnimatedFraction(), f = pop.getInterpolation(t); nc.setAlpha(Math.min(1, t * 2.2f)); nc.setScaleX(0.93f + 0.07f * f); nc.setScaleY(0.93f + 0.07f * f); blur(nc, Math.max(0, 1 - t * 1.8f) * 14); });
+        nc.setTranslationX(sx);
+        in.addUpdateListener(a -> { float t = a.getAnimatedFraction(), f = pop.getInterpolation(t); nc.setAlpha(Math.min(1, t * 2.2f)); nc.setScaleX(0.93f + 0.07f * f); nc.setScaleY(0.93f + 0.07f * f); nc.setTranslationX(sx * (1 - f)); blur(nc, Math.max(0, 1 - t * 1.8f) * 14); });
         in.start();
         Cards.intro(nc, old == null ? 0 : 70);
     }
@@ -257,6 +260,19 @@ final class IslandView extends FrameLayout implements Choreographer.FrameCallbac
             e.setStyle(Paint.Style.STROKE);
         }
         void colors(int t, int b, Bitmap a) { top = t; bottom = b; art = a; invalidate(); }
+        /** dots at the bottom edge when there is more than one live activity to swipe between */
+        int page, pages; private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
+        void pages(int at, int n) { if (at != page || n != pages) { page = at; pages = n; invalidate(); } }
+        @Override protected void dispatchDraw(Canvas c) {
+            super.dispatchDraw(c);
+            if (pages < 2 || !P.b("pageDots")) return;
+            int n = Math.min(pages, 7), first = Math.max(0, Math.min(page - n / 2, pages - n));
+            float r = Ui.dp(2.1f), gap = Ui.dp(7), wOn = Ui.dp(9), tot = (n - 1) * gap + (wOn - 2 * r), x = getWidth() / 2f - tot / 2f, y = getHeight() - Ui.dp(4.5f);
+            for (int i = 0; i < n; i++) {
+                boolean on = first + i == page; dot.setColor(on ? 0xE6FFFFFF : 0x59FFFFFF);
+                if (on) { c.drawRoundRect(x - r, y - r, x - r + wOn, y + r, r, r, dot); x += wOn - 2 * r + gap; } else { c.drawCircle(x, y, r, dot); x += gap; }
+            }
+        }
         @Override protected void onDraw(Canvas c) {
             float W = getWidth(), H = getHeight(); rf.set(0, 0, W, H);
             if (art != null && !art.isRecycled() && art.getWidth() > 0 && art.getHeight() > 0) {

@@ -17,7 +17,7 @@ final class P {
     static {
         // island
         d("enabled", true, "style", 0, "w", 112, "h", 32, "x", 0, "y", 0, "radius", 100, "bigRadius", 34, "autoExpand", true, "expandAmt", 40,
-          "dual", true, "bounce", true, "speed", 100, "haptic", true, "idleShow", true, "idleInfo", 0, "hideLock", false, "lockPrivacy", true,
+          "dual", true, "bounce", true, "speed", 100, "haptic", true, "hapticStrength", 1, "hapticTaps", true, "hapticAlerts", true, "pageDots", true, "animSwap", "", "idleShow", true, "idleInfo", 0, "hideLock", false, "lockPrivacy", true,
           "autoHide", false, "autoHideSec", 10, "mini", false, "miniSize", 14, "keepNotif", false, "hideFg", false, "hideFull", false, "hideLand", false,
           "hideApps", "", "showLand", true, "aWidth", 120, "gDouble", 0, "ringMode", 0, "ringWidth", 3, "ringGap", 4, "ringColor", 0);
         // look
@@ -26,12 +26,12 @@ final class P {
         // notifications
         d("notif", true, "notifSec", 5, "notifExpand", false, "notifBlock", "", "notifOngoing", true, "notifSilent", true, "notifDedupe", true, "notifDnd", true);
         // music
-        d("music", true, "musicVolPress", false, "musicArtBg", true, "musicSkip", true, "musicOnlyAudio", false, "musicBlock", "", "wave", 0, "waveColor", 0, "musicPausedMin", 5);
+        d("music", true, "musicVolPress", false, "musicArtBg", true, "musicSkip", true, "musicOnlyAudio", false, "musicBlock", "", "wave", 0, "waveColor", 0, "musicWave", true, "musicPausedMin", 5);
         // calls
         d("call", true, "callAfter", true, "callReminder", true, "callBlock", "", "callBlockHidden", false, "smsReplies",
           "Can't talk now. I'll call you back soon.\nI'm on my way.\nPlease text me.\nIn a meeting, call you later.");
         // charging & battery
-        d("charge", true, "chargeStyle", 0, "chargeFull", false, "chargeSec", 4, "chargeColor", 0xFF30D158, "lowBattery", true, "lowLevel", 15, "fullAlert", true);
+        d("charge", true, "chargeStyle", 0, "chargeFull", false, "chargeSec", 4, "chargeStay", true, "chargeColor", 0xFF30D158, "lowBattery", true, "lowLevel", 15, "fullAlert", true);
         // bluetooth
         d("bt", true, "btSec", 5);
         // weather

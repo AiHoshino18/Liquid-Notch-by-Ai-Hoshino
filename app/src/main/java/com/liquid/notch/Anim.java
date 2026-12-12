@@ -71,11 +71,35 @@ final class Anim {
                     p.setStyle(Paint.Style.FILL); p.setColor(color);
                     for (int i = 3; i >= 1; i--) { p.setAlpha((int) (40 * k / i + 20)); c.drawCircle(cx, cy, s / 2 * (0.55f + 0.15f * i * (0.6f + 0.4f * k)) * 0.9f, p); }
                     p.setAlpha(255); c.drawCircle(cx, cy, s * 0.3f, p); break; }
-                default: { // ring
-                    float st = Math.max(3, s * 0.1f), rad = s / 2 - st; p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(st); p.setStrokeCap(Paint.Cap.ROUND);
-                    p.setColor(0x33FFFFFF); c.drawCircle(cx, cy, rad, p);
-                    r.set(cx - rad, cy - rad, cx + rad, cy + rad); p.setColor(color);
-                    c.save(); c.rotate(charging ? (t * 40) % 360 : 0, cx, cy); c.drawArc(r, -90, 360 * Math.max(0.02f, f), false, p); c.restore(); }
+                default: { // the default: a liquid ring (waves inside that rise with the level, bubbles, a glowing arc with a travelling light)
+                    float st = Math.max(3, s * 0.09f), rad = s / 2 - st, in = rad - st * 0.9f;
+                    float breathe = charging ? 0.5f + 0.5f * (float) Math.sin(t * 2.2) : 0.3f;
+                    // soft glow behind
+                    p.setStyle(Paint.Style.FILL); p.setColor(color); p.setAlpha((int) (26 + 30 * breathe)); c.drawCircle(cx, cy, rad + st * 0.6f, p); p.setAlpha(255);
+                    // liquid inside: two waves (a lighter one behind, slower), rising with the level
+                    c.save(); path.reset(); path.addCircle(cx, cy, in, Path.Direction.CW); c.clipPath(path);
+                    p.setColor(0x14FFFFFF); c.drawCircle(cx, cy, in, p);
+                    float lvl = Math.max(0.06f, f), top = cy + in - 2 * in * lvl, amp = in * (charging ? 0.085f : 0.04f), step = Math.max(1, in / 18);
+                    for (int layer = 0; layer < 2; layer++) {
+                        float sp = layer == 0 ? 1.6f : 2.7f, ph = layer == 0 ? 1.3f : 0f, a2 = layer == 0 ? 0.45f : 1f, off = layer == 0 ? -amp * 0.6f : 0;
+                        path.reset(); path.moveTo(cx - in, cy + in);
+                        for (float x = -in; x <= in + step; x += step) path.lineTo(cx + x, top + off + amp * (float) Math.sin(x / in * (layer == 0 ? 4.2f : 5.6f) + t * sp + ph));
+                        path.lineTo(cx + in, cy + in); path.close();
+                        p.setShader(new LinearGradient(0, top - amp, 0, cy + in, Ui.lighten(color, 0.35f), color, Shader.TileMode.CLAMP)); p.setAlpha((int) (255 * a2)); c.drawPath(path, p); p.setShader(null); p.setAlpha(255);
+                    }
+                    if (charging) for (int k = 0; k < 5; k++) {   // bubbles rising through the liquid
+                        float life = (t * (0.35f + 0.09f * k) + k * 0.37f) % 1f, bx = cx + in * 0.62f * (float) Math.sin(k * 2.1f + life * 3f), by = cy + in - (cy + in - top) * life;
+                        if (by < top + amp) continue;
+                        p.setColor(0xFFFFFFFF); p.setAlpha((int) (150 * (1 - life))); c.drawCircle(bx, by, Math.max(1f, in * (0.045f + 0.02f * (k % 3))), p);
+                    }
+                    p.setAlpha(255); c.restore();
+                    // the ring: track, then the level arc in a sweep of the colour, with a light running along it
+                    p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(st); p.setStrokeCap(Paint.Cap.ROUND); p.setColor(0x2EFFFFFF); c.drawCircle(cx, cy, rad, p);
+                    r.set(cx - rad, cy - rad, cx + rad, cy + rad); float sweep = 360 * Math.max(0.03f, f);
+                    p.setShader(new android.graphics.SweepGradient(cx, cy, new int[]{Ui.lighten(color, 0.45f), color, Ui.lighten(color, 0.45f)}, null));
+                    c.save(); c.rotate(-90, cx, cy); c.drawArc(r, 0, sweep, false, p); c.restore(); p.setShader(null);
+                    if (charging) { float ang = (float) Math.toRadians(-90 + sweep * ((t * 0.45f) % 1f)); p.setStyle(Paint.Style.FILL); p.setColor(0xFFFFFFFF); p.setAlpha((int) (140 + 110 * breathe)); c.drawCircle(cx + rad * (float) Math.cos(ang), cy + rad * (float) Math.sin(ang), st * 0.42f, p); p.setAlpha(255); }
+                }
             }
             if (charging && isAttachedToWindow()) postInvalidateOnAnimation();
         }

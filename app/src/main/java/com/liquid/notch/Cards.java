@@ -72,6 +72,16 @@ final class Cards {
     }
     /** an animated symbol (drawn every frame) for alerts that ask for one: "lv:ring", "lv:silent", "lv:wifi0", "done" … */
     /** the old one-character symbols, each drawn as a moving animation instead */
+    /** Your choice of animation (Features › Animations: tap one, pick another or Off): "message" can play "hearts" instead.
+     *  The swap list is "from=to,from=to" with animation names; "off" = no animation. @return the name to play, or null for none */
+    static String swap(String g) {
+        if (g == null || g.isEmpty()) return g;
+        String list = P.s("animSwap"); if (list.isEmpty()) return g;
+        String bare = g.startsWith("lv:") ? g.substring(3) : g;
+        for (String pair : list.split(",")) { int e = pair.indexOf('='); if (e <= 0) continue;
+            if (pair.substring(0, e).equals(bare)) { String to = pair.substring(e + 1); return "off".equals(to) ? null : to.isEmpty() ? g : (g.startsWith("lv:") ? "lv:" + to : to); } }
+        return g;
+    }
     static String moving(String g, Live l) {
         switch (g == null ? "" : g) {
             case "⏰": return "lv:alarm_clock"; case "◴": return "lv:hourglass"; case "✦": return "lv:bell_badge"; case "↻": return "lv:app_updated"; case "✉": return "lv:sms";
@@ -82,7 +92,8 @@ final class Cards {
     }
     static Lively lively(Context c, String glyph, int sizeDp, int color) {
         int what, kind = 0;
-        glyph = moving(glyph, null);
+        glyph = swap(moving(glyph, null));
+        if (glyph == null) return null;   // you turned this animation off: the plain icon shows
         switch (glyph) {
             case "lv:ring": what = Lively.RINGER; break; case "lv:vibrate": what = Lively.RINGER; kind = 1; break; case "lv:silent": what = Lively.RINGER; kind = 2; break;
             case "lv:wifi0": what = Lively.WIFI; break; case "lv:wifi1": what = Lively.WIFI; kind = 1; break;
@@ -202,6 +213,11 @@ final class Cards {
     }
 
     // ======================= COMPACT =======================
+    /** the small island is one line high: every text in it stays on one line and ends with "…" when it is too long */
+    static void fitSmall(View v) {
+        if (v instanceof TextView) { TextView t = (TextView) v; t.setSingleLine(true); t.setEllipsize(android.text.TextUtils.TruncateAt.END); t.setIncludeFontPadding(false); if (t.getLayoutParams() instanceof LinearLayout.LayoutParams && ((LinearLayout.LayoutParams) t.getLayoutParams()).weight == 0 && t.getLayoutParams().width == android.view.ViewGroup.LayoutParams.WRAP_CONTENT) t.setMaxWidth(Ui.dp(170)); }
+        else if (v instanceof android.view.ViewGroup) { android.view.ViewGroup g = (android.view.ViewGroup) v; for (int i = 0; i < g.getChildCount(); i++) fitSmall(g.getChildAt(i)); }
+    }
     static Card compact(final Context c, final Live l, final Act a, int screenW) {
         final Card card = new Card(c); card.key = l.key; card.type = l.type; card.tag = l; card.setOrientation(LinearLayout.HORIZONTAL); card.setGravity(Gravity.CENTER_VERTICAL);
         int H = Ui.dp(P.i("h")), base = Ui.dp(P.i("w")), wide = Ui.dp(P.i("w") + (P.b("autoExpand") ? P.i("expandAmt") : 0)), maxW = screenW - Ui.dp(24);
@@ -216,9 +232,11 @@ final class Cards {
             case Live.MUSIC: {
                 card.prefW = Math.min(maxW, wide);
                 card.addView(img(c, l.art != null ? l.art : l.icon, icon, false)); card.addView(new View(c), Ui.lpw(1));
-                final Anim.Wave w = new Anim.Wave(c, P.i("wave"), P.i("waveColor") != 0 ? P.i("waveColor") : (l.color != 0 ? l.color : Ui.CYAN));
-                w.set(l.playing, w.color); card.addView(w, new LinearLayout.LayoutParams(Ui.dp(icon * 1.1f), Ui.dp(icon * 0.8f)));
-                card.bind = n -> { w.set(n.playing, P.i("waveColor") != 0 ? P.i("waveColor") : (n.color != 0 ? n.color : Ui.CYAN)); };
+                if (P.b("musicWave")) {   // the music wave bars (Features › Music › Wave bars: on / off)
+                    final Anim.Wave w = new Anim.Wave(c, P.i("wave"), P.i("waveColor") != 0 ? P.i("waveColor") : (l.color != 0 ? l.color : Ui.CYAN));
+                    w.set(l.playing, w.color); card.addView(w, new LinearLayout.LayoutParams(Ui.dp(icon * 1.1f), Ui.dp(icon * 0.8f)));
+                    card.bind = n -> { w.set(n.playing, P.i("waveColor") != 0 ? P.i("waveColor") : (n.color != 0 ? n.color : Ui.CYAN)); };
+                } else card.bind = n -> { };
                 break; }
             case Live.CALL: {
                 card.prefW = Math.min(maxW, base + Ui.dp(130));
@@ -329,6 +347,7 @@ final class Cards {
                 else if (l.color != 0) { View dot = new View(c); dot.setBackground(Ui.round(l.color, 4)); card.addView(dot, new LinearLayout.LayoutParams(Ui.dp(7), Ui.dp(7))); }
             }
         }
+        fitSmall(card); card.prefW = Math.min(card.prefW, maxW);   // nothing in the small island ever wraps or spills out
         return card;
     }
 
@@ -468,15 +487,15 @@ final class Cards {
         final TextView title = Ui.one(t(c, l.title, 19, true, 1)), artist = Ui.one(t(c, l.text, 14, false, 0.8f)), album = Ui.one(t(c, l.album, 12.5f, false, 0.55f));
         artist.setPadding(0, Ui.dp(3), 0, 0); album.setPadding(0, Ui.dp(2), 0, 0); if (l.album.isEmpty()) album.setVisibility(View.GONE);
         col.addView(title); col.addView(artist); col.addView(album); top.addView(col, Ui.lpw(1));
-        final Anim.Wave w = new Anim.Wave(c, P.i("wave"), P.i("waveColor") != 0 ? P.i("waveColor") : (l.color != 0 ? l.color : Ui.CYAN)); w.set(l.playing, w.color);
-        top.addView(w, new LinearLayout.LayoutParams(Ui.dp(30), Ui.dp(22)));
+        final Anim.Wave w = P.b("musicWave") ? new Anim.Wave(c, P.i("wave"), P.i("waveColor") != 0 ? P.i("waveColor") : (l.color != 0 ? l.color : Ui.CYAN)) : null;
+        if (w != null) { w.set(l.playing, w.color); top.addView(w, new LinearLayout.LayoutParams(Ui.dp(30), Ui.dp(22))); }
         top.setOnClickListener(v -> a.act(l, "open", null));
         card.addView(top);
 
         LinearLayout sr = Ui.row(c); sr.setPadding(0, Ui.dp(10), 0, 0);
         final TextView t0 = t(c, "0:00", 11, false, 0.6f), t1 = t(c, mmss(l.max), 11, false, 0.6f);
         final SeekBar sb = new SeekBar(c); Ui.tintSeek(sb); sb.setMax(Math.max(1, l.max)); sb.setProgress((int) musicPos(l)); sb.setPadding(Ui.dp(12), 0, Ui.dp(12), 0);
-        sr.addView(t0); sr.addView(sb, Ui.lpw(1)); sr.addView(t1); card.addView(sr);
+        sr.setGravity(Gravity.CENTER_VERTICAL); sr.addView(t0); sr.addView(sb, new LinearLayout.LayoutParams(0, Ui.dp(36), 1)); sr.addView(t1); card.addView(sr);   // a tall touch area: a tap anywhere on or near the line moves the song there
         final boolean[] drag = {false};
         sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar s, int v, boolean u) { if (u) t0.setText(mmss(v)); }
@@ -504,7 +523,7 @@ final class Cards {
         card.post(tick);
         card.bind = n -> {
             card.tag = n; title.setText(n.title); artist.setText(n.text); album.setText(n.album); album.setVisibility(n.album.isEmpty() ? View.GONE : View.VISIBLE); setImg(art, n.art != null ? n.art : n.icon);
-            sb.setMax(Math.max(1, n.max)); t1.setText(mmss(n.max)); w.set(n.playing, P.i("waveColor") != 0 ? P.i("waveColor") : (n.color != 0 ? n.color : Ui.CYAN));
+            sb.setMax(Math.max(1, n.max)); t1.setText(mmss(n.max)); if (w != null) w.set(n.playing, P.i("waveColor") != 0 ? P.i("waveColor") : (n.color != 0 ? n.color : Ui.CYAN));
             View g = ((LinearLayout) pp[0]).getChildAt(0); if (g instanceof Glyph) ((Glyph) g).set(n.playing ? Glyph.PAUSE : Glyph.PLAY);
         };
     }

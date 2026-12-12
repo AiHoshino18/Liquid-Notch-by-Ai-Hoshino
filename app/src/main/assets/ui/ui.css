@@ -188,8 +188,9 @@ input[type=range]::-moz-range-thumb{width:44px;height:26px;border-radius:13px;ba
 #sheet .scrim{position:absolute;inset:0;background:rgba(0,0,0,.82);opacity:0;transition:opacity .25s}
 #sheet.open .scrim{opacity:1}
 #sheet .sheetbox{position:absolute;left:12px;right:12px;bottom:calc(16px + var(--sab));padding:22px;border-radius:var(--r-head);background:var(--sheen),var(--sheet-fill);box-shadow:var(--spec),var(--drop);
-  max-height:calc(100% - var(--sat) - 40px);overflow-y:auto;scrollbar-width:none;transform:translateY(110%);transition:transform .45s var(--spring)}
-#sheet.open .sheetbox{transform:none}
+  max-height:calc(100% - var(--sat) - 40px);overflow-y:auto;scrollbar-width:none;transform:translateY(calc(100% + 60px + var(--sab)));visibility:hidden;transition:transform .45s var(--spring),visibility 0s linear .45s}
+#sheet.open .sheetbox{transform:none;visibility:visible;transition:transform .45s var(--spring),visibility 0s}
+/* (closed, the sheet used to be moved down by only its own height: empty, its top peeked out under the tab bar) */
 #sheet .sheetbox h3{margin:0 0 6px;font-size:1.3rem}
 #sheet .sheetbox p{color:var(--text-2);margin:6px 0 14px;line-height:1.4}
 #sheet .pic{width:100%;border-radius:20px;display:block;margin-bottom:14px}
@@ -233,3 +234,16 @@ canvas.wxscene{display:block;width:100%;height:auto;border-radius:22px}
 
 /* All on / All off above an app list */
 .allrow{display:flex;align-items:center;gap:8px;margin:-4px 4px 12px}.allrow .btn{flex:none;width:auto;padding:9px 16px}.allrow span{color:var(--text-2);font-size:.78rem;line-height:1.2}
+
+/* a choice with many or long options: chips that wrap (nothing cut off) */
+.segwrap{display:flex;flex-wrap:wrap;gap:8px}
+.segwrap button{flex:1 1 auto;min-width:calc(33% - 8px);padding:10px 14px;border-radius:var(--r-pill);font-size:.86rem;font-weight:600;color:var(--text-2);background:var(--sheen-lite),rgba(255,255,255,.04);box-shadow:var(--spec-lite);transition:color .2s,background .25s,transform .2s var(--spring)}
+.segwrap button.on{color:#fff;background:linear-gradient(135deg,rgba(255,255,255,.18),rgba(255,255,255,.05)),var(--accent,#0A84FF);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3),0 6px 16px rgba(10,132,255,.25)}
+.segwrap button:active{transform:scale(.96)}
+
+/* the animation gallery: tiles are buttons now (tap = choose another animation) */
+.wxgal>button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border-radius:16px;color:inherit;background:rgba(255,255,255,.05);transition:transform .2s var(--spring),background .2s}
+.wxgal>button:active{transform:scale(.94);background:rgba(255,255,255,.06)}
+.wxgal>button span{font-size:.72rem;color:var(--text-2);text-align:center;line-height:1.2}
+.wxgal .swp{display:block;font-style:normal;color:var(--c-orange,#FF9F0A);font-weight:600}
+.swgal{margin-top:12px}.swgal canvas{width:96px;height:80px}

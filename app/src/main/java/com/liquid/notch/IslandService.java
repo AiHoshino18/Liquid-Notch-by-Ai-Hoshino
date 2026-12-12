@@ -100,6 +100,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         startProbe();
         feedsIfChanged(); H.postDelayed(this::remoteRun, 2000);
         startExtras();
+        MusicWatch.start(this);   // music right away, without waiting for Android to reconnect the notification listener
         render();
     }
 
@@ -152,7 +153,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
     private String featSig = "";
     private static String featSignature() { return P.b("fCalendar") + "|" + P.i("calLead") + "|" + P.i("waterMin") + "|" + P.i("fSpeed") + "|" + P.i("idleInfo"); }
     private void settingsChanged() {
-        startSteps(); startShotWatch();
+        startSteps(); startShotWatch(); MusicWatch.refresh();
         String f = featSignature(); if (f.equals(featSig)) return; featSig = f;
         calendarRun.run(); H.removeCallbacks(waterRun); if (P.i("waterMin") > 0) H.postDelayed(waterRun, 60000L * P.i("waterMin")); speedTick.run();
     }
@@ -184,20 +185,64 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
     private void H_shake() { H.postDelayed(() -> { if (island != null) island.shake(); }, 260); }
 
     /** Opens what a notification points to (allowed from the background for an accessibility service) */
-    static void sendPI(PendingIntent pi, Intent fill) {
-        Context c = I != null ? I : NotifService.I; if (pi == null || c == null) return;
+    /** @return false when the app's link is dead (the app replaced or cancelled it): then the caller opens the app another way */
+    static boolean sendPI(PendingIntent pi, Intent fill) {
+        Context c = I != null ? I : NotifService.I; if (pi == null || c == null) return false;
         try {
             Bundle o = null;
             if (Build.VERSION.SDK_INT >= 34) o = ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle();
             pi.send(c, 0, fill, null, null, null, o);
-        } catch (Throwable ignored) { }
+            return true;
+        } catch (Throwable e) { android.util.Log.w("LiquidNotch", "link failed: " + e); return false; }
+    }
+    /** The notification as it is NOW. Apps replace a notification's links every time they update it (an Instagram story uploading,
+     *  a download, a chat): the link the island got first can be dead, so a tap did nothing or opened only the app's start page.
+     *  Every tap, button and reply uses the newest one, which goes to the exact place (the story, the chat, the order …). */
+    static StatusBarNotification fresh(StatusBarNotification s) {
+        if (s == null || NotifService.I == null) return s;
+        try { StatusBarNotification[] a = NotifService.I.getActiveNotifications(new String[]{s.getKey()}); if (a != null && a.length > 0 && a[0] != null) return a[0]; } catch (Throwable ignored) { }
+        return s;
+    }
+    /** the same button in the newest notification (found by its label: apps can reorder buttons when they update) */
+    private static Notification.Action sameAction(Notification fresh, Notification old, int i) {
+        Notification.Action[] fa = fresh == null ? null : fresh.actions, oa = old == null ? null : old.actions;
+        String want = oa != null && i >= 0 && i < oa.length && oa[i].title != null ? oa[i].title.toString() : null;
+        if (fa != null && want != null) for (Notification.Action a : fa) if (a.title != null && want.contentEquals(a.title)) return a;
+        if (fa != null && i >= 0 && i < fa.length) return fa[i];
+        return oa != null && i >= 0 && i < oa.length ? oa[i] : null;
     }
     static void launch(String pkg) {
         Context c = I != null ? I : NotifService.I; if (c == null || pkg == null) return;
         Intent i = c.getPackageManager().getLaunchIntentForPackage(pkg); if (i == null) return;
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); try { c.startActivity(i); } catch (Throwable ignored) { }
     }
-    private void startAct(Intent i) { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); try { startActivity(i); } catch (Throwable ignored) { } }
+    private boolean startAct(Intent i) { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); try { startActivity(i); return true; } catch (Throwable e) { return false; } }
+    /** Where a tap on something the island made itself goes (it has no app or link of its own): the setting or app it is about. */
+    private Intent target(Live l) {
+        String k = l.key.startsWith("al:") ? l.key.substring(3) : l.key;
+        switch (k) {
+            case "air": return new Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS);
+            case "alarm": case "timerdone": return new Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS);
+            case "btoff": case "btstate": return new Intent(Settings.ACTION_BLUETOOTH_SETTINGS);
+            case "cam": case "mic": return new Intent(Settings.ACTION_PRIVACY_SETTINGS);
+            case "cool": case "hot": case "crit": case "low": case "full": case "unplug": case "charge": case "usb": return new Intent(Intent.ACTION_POWER_USAGE_SUMMARY);
+            case "saver": return new Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS);
+            case "dark": case "rotate": return new Intent(Settings.ACTION_DISPLAY_SETTINGS);
+            case "dnd": return new Intent("android.settings.ZEN_MODE_SETTINGS");
+            case "headset": case "ringer": return new Intent(Settings.ACTION_SOUND_SETTINGS);
+            case "hotspot": return new Intent(Settings.ACTION_WIRELESS_SETTINGS);
+            case "loc": return new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS);
+            case "net": return new Intent(Build.VERSION.SDK_INT >= 29 ? Settings.Panel.ACTION_INTERNET_CONNECTIVITY : Settings.ACTION_WIFI_SETTINGS);
+            case "nfc": return new Intent(Settings.ACTION_NFC_SETTINGS);
+            case "storage": return new Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS);
+            case "time": case "tz": return new Intent(Settings.ACTION_DATE_SETTINGS);
+            case "vpn": return new Intent(Settings.ACTION_VPN_SETTINGS);
+            case "torch": return null;   // a tap just closes it
+            case "weather": case "rain": return new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=weather"));
+            case "blocked": case "remind": case "guide": return new Intent(this, MainActivity.class);
+            default: return null;
+        }
+    }
 
     /** settings preview: a sample of each kind */
     static void demo(final String what) {
@@ -308,6 +353,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
 
         boolean ex = expanded && top.key.equals(expKey);
         String sig = top.type + "|" + top.key + "|" + ex + "|" + top.title + "|" + top.text + "|" + top.sub + "|" + top.glyph + "|" + top.extra + "|" + top.album + "|" + top.color + "|" + top.ringing + "|" + top.chronoBase + "|" + (top.payload == null ? 0 : System.identityHashCode(top.payload)) + "|" + (top.icon != null) + "|" + (top.art != null);
+        { int[] pg = engine.page(top.key); island.pill.pages(pg[0], Engine.swipeable(top) && !Engine.popup(top) ? pg[1] : 0); }   // the dots: which live activity this is, of how many
         Cards.Card c = island.card;
         boolean same = c != null && c.key.equals(top.key) && c.type == top.type && c.expanded == ex;
         if (same && !forceRebuild && (sig.equals(lastSig) || c.bind != null)) { if (c.bind != null) c.bind.bind(top); }
@@ -324,7 +370,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         if (!shown) { showIsland(); island.snap(Math.min(w, Ui.dp(P.i("w"))), H0, H0 / 2f); }
         island.morph(w, h, r);
         String buzz = top.key + "@" + top.posted;
-        if (P.b("haptic") && top.until > 0 && top.posted > System.currentTimeMillis() - 400 && !buzz.equals(lastBuzz)) { lastBuzz = buzz; island.pill.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); }
+        if (top.until > 0 && top.posted > System.currentTimeMillis() - 400 && !buzz.equals(lastBuzz)) { lastBuzz = buzz; Haptic.buzz(this, Haptic.ALERT); }
 
         // the second island (two things at once: music + a timer ...)
         Live second = null;
@@ -415,7 +461,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         island.setBubble(content, col);
     }
     private void hideBubble() { bubbleSig = ""; if (island != null && island.hasBubble()) island.setBubble(null, 0); }
-    @Override public void bubbleTap() { if (bubbleKey != null) { engine.pin(bubbleKey); forceRebuild = true; if (island != null && P.b("haptic")) island.pill.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); render(); } }
+    @Override public void bubbleTap() { if (bubbleKey != null) { engine.pin(bubbleKey); forceRebuild = true; Haptic.buzz(this, Haptic.TAP); render(); } }
 
     /** while the island moves the screen runs at its fastest refresh rate (90 / 120 Hz phones), then lets go to save battery */
     private float maxHz; private boolean fast;
@@ -462,7 +508,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
     private Live current() { if (expanded) return engine.get(expKey); List<Live> v = visible(); return v.isEmpty() ? null : v.get(0); }
 
     @Override public void tap() {
-        Live l = current(); if (P.b("haptic") && island != null) island.pill.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+        Live l = current(); Haptic.buzz(this, Haptic.TAP);
         if (l == null) { if (P.b("quick")) openQuick(); return; }
         if (l.isCode() && !expanded && P.b("otpTapCopy")) { copyCode(l); return; }
         switch (P.i("gTap")) { case 1: if (expandable(l)) expand(l.key); else if (P.b("quick")) openQuick(); break; case 2: act(l, "open", null); break; default: }
@@ -473,18 +519,24 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
             case 1: if (l != null && expandable(l)) expand(l.key); break;
             case 2: if (P.b("quick")) openQuick(); break;
             case 3: if (l != null) act(l, "open", null); break;
-            case 4: if (NotifService.I != null && NotifService.I.mc != null) { android.media.session.PlaybackState ps = NotifService.I.mc.getPlaybackState(); NotifService.I.media(ps != null && ps.getState() == android.media.session.PlaybackState.STATE_PLAYING ? "pause" : "play", null); } break;
+            case 4: { Live m = engine.get("music"); if (m != null) act(m, m.playing ? "pause" : "play", null); else Media.control(this, null, "toggle", null); } break;
             default: tap();
         }
     }
     @Override public void longPress() {
-        Live l = current();
+        Live l = current(); if (P.i("gLong") != 0) Haptic.buzz(this, Haptic.LONG);   // felt the moment the long press counts
         switch (P.i("gLong")) { case 1: if (l != null) expand(l.key); break; case 2: if (P.b("quick")) openQuick(); break;
-            case 3: if (P.b("haptic") && island != null) island.pill.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); if (hasApp(l)) act(l, "open", null); else if (P.b("quick")) openQuick(); break; default: }
+            case 3: if (hasApp(l)) act(l, "open", null); else if (P.b("quick")) openQuick(); break; default: }
     }
     @Override public void swipe(int dir) {
         Live l = current();
-        if ((dir == IslandView.LEFT || dir == IslandView.RIGHT) && P.i("gSwipeSide") == 1 && !expanded) { engine.cycle(dir == IslandView.LEFT ? 1 : -1); forceRebuild = true; render(); return; }
+        if ((dir == IslandView.LEFT || dir == IslandView.RIGHT) && P.i("gSwipeSide") == 1) {   // left / right: the next live activity (it stays until you swipe again)
+            Live nx = engine.cycle(dir == IslandView.LEFT ? 1 : -1);
+            if (nx == null || l == null || nx.key.equals(l.key)) { if (island != null) island.shake(); Haptic.buzz(this, Haptic.NO); return; }
+            Haptic.buzz(this, Haptic.SWIPE); if (island != null) island.slide = dir == IslandView.LEFT ? 1 : -1;
+            if (expanded) { if (expandable(nx)) { expKey = nx.key; expPassing = nx.until > 0; } else collapse(); }
+            forceRebuild = true; render(); return;
+        }
         if (dir == IslandView.UP && P.i("gSwipeUp") == 1) { if (expanded) collapse(); else if (l != null && l.until > 0) { engine.remove(l.key); render(); } return; }
         if (dir == IslandView.DOWN) { if (P.i("gSwipeDown") == 1 && l != null) expand(l.key); else if (P.i("gSwipeDown") == 2 && P.b("quick")) openQuick(); }
     }
@@ -524,25 +576,31 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
     // ======================= actions from the cards =======================
     @Override public void act(Live l, String what, Object arg) {
         if (l == null) return;
-        StatusBarNotification sbn = l.payload instanceof StatusBarNotification ? (StatusBarNotification) l.payload : null;
+        StatusBarNotification sbn0 = l.payload instanceof StatusBarNotification ? (StatusBarNotification) l.payload : null;
+        Notification n0 = sbn0 == null ? null : sbn0.getNotification();
+        boolean usesLink = "open".equals(what) || "action".equals(what) || "reply".equals(what) || "dismiss".equals(what);
+        StatusBarNotification sbn = usesLink ? fresh(sbn0) : sbn0;   // the notification as it is now (its links are alive)
         Notification n = sbn == null ? null : sbn.getNotification();
         switch (what) {
             case "open":
-                if (l.type == Live.MUSIC) { if (NotifService.I != null) NotifService.I.open(); }
+                if (l.type == Live.MUSIC) Media.open(this, l);
                 else if (l.type == Live.CALL) { try { ((TelecomManager) getSystemService(TELECOM_SERVICE)).showInCallScreen(false); } catch (Throwable e) { if (n != null) sendPI(n.contentIntent, null); } }
                 else if (l.payload instanceof Intent) startAct((Intent) l.payload);
                 else if (l.payload instanceof PendingIntent) sendPI((PendingIntent) l.payload, null);
                 else if (n != null) {
-                    if (n.contentIntent != null) sendPI(n.contentIntent, null); else launch(l.pkg);
+                    if (n.contentIntent == null || !sendPI(n.contentIntent, null)) { if (n0 == null || n0 == n || n0.contentIntent == null || !sendPI(n0.contentIntent, null)) launch(l.pkg); }
                     if ((n.flags & Notification.FLAG_AUTO_CANCEL) != 0 && NotifService.I != null) try { NotifService.I.cancelNotification(sbn.getKey()); } catch (Throwable ignored) { }
                 } else if (!l.pkg.isEmpty()) launch(l.pkg);
+                else { Intent t = target(l); if (t != null && !startAct(t)) startAct(new Intent(Settings.ACTION_SETTINGS)); }   // the island's own alerts open the setting they are about
                 if (l.type == Live.NOTIF || l.type == Live.ALERT || l.type == Live.QUICK) engine.remove(l.key);   // music, calls, downloads, timers keep showing
                 collapse(); render(); break;
             case "dismiss":
                 if (sbn != null && NotifService.I != null) try { NotifService.I.cancelNotification(sbn.getKey()); } catch (Throwable ignored) { }
                 engine.remove(l.key); collapse(); render(); break;
             case "action":
-                if (n != null && n.actions != null && (Integer) arg < n.actions.length) sendPI(n.actions[(Integer) arg].actionIntent, null);
+                { Notification.Action ac = sameAction(n, n0, (Integer) arg); boolean ok = ac != null && sendPI(ac.actionIntent, null);
+                  if (!ok && n != null) { if (n.contentIntent == null || !sendPI(n.contentIntent, null)) launch(l.pkg); }   // the button was gone: open the place it belongs to instead
+                  Haptic.buzz(this, ok ? Haptic.OK : Haptic.TAP); }
                 engine.remove(l.key); collapse(); render(); break;
             case "replyOpen":
                 setFocus(true);
@@ -554,11 +612,18 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
                     Intent fill = new Intent(); Bundle res = new Bundle();
                     for (android.app.RemoteInput ri : a.getRemoteInputs()) res.putCharSequence(ri.getResultKey(), (String) arg);
                     android.app.RemoteInput.addResultsToIntent(a.getRemoteInputs(), fill, res);
-                    sendPI(a.actionIntent, fill); break;
+                    if (!sendPI(a.actionIntent, fill) && n0 != null && n0 != n && n0.actions != null) for (Notification.Action b : n0.actions) if (b.getRemoteInputs() != null && b.getRemoteInputs().length > 0) { Intent f2 = new Intent(); android.app.RemoteInput.addResultsToIntent(b.getRemoteInputs(), f2, res); sendPI(b.actionIntent, f2); break; }
+                    break;
                 }
                 engine.remove(l.key); collapse(); alert("sent", "Reply sent", "done", Ui.GREEN); break;
-            case "play": case "pause": case "next": case "prev": case "seek": case "rew": case "ffw":
-                if (NotifService.I != null) NotifService.I.media(what, arg); break;
+            case "play": case "pause": case "next": case "prev": case "seek": case "rew": case "ffw": {
+                // straight to the player this island shows; the card moves at once (the player confirms a moment later)
+                long cur = Cards.musicPos(l), to = Media.control(this, l, what, arg);
+                Haptic.buzz(this, Haptic.TICK);
+                if (to >= 0) { l.progress = (int) to; l.chronoBase = SystemClock.elapsedRealtime(); }
+                else if ("play".equals(what) || "pause".equals(what)) { l.progress = (int) cur; l.chronoBase = SystemClock.elapsedRealtime(); l.playing = "play".equals(what); }
+                if (island != null && island.card != null && island.card.bind != null && island.card.key.equals(l.key)) island.card.bind.bind(l);
+                break; }
             case "answer": callAnswer(); break;
             case "decline": case "end": callEnd(); break;
             case "speaker": speaker(); forceRebuild = true; render(); break;
@@ -780,7 +845,8 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
             case Intent.ACTION_BATTERY_CHANGED: {
                 int lv = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 50), sc = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
                 battLevel = sc > 0 ? lv * 100 / sc : lv; battPlug = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0);
-                Live c = engine.get("charge"); if (c != null) { Live n2 = chargeLive(); n2.until = c.until; put(n2, false); }
+                Live c = engine.get("charge"); if (c != null) { if (battPlug == 0) { if (!unplugPending) { unplugPending = true; H.postDelayed(unplugged, 1500); } } else { Live n2 = chargeLive(); n2.until = c.until; n2.posted = c.posted; put(n2, false); } }   // the level and speed keep updating while it charges
+                else if (sticky && battPlug != 0 && P.b("charge") && P.b("chargeStay")) { Live n2 = chargeLive(); n2.posted = System.currentTimeMillis() - 60000; engine.put(n2); }   // already charging when Liquid Notch starts (after a restart): it is there at once, quietly
                 boolean full = battPlug != 0 && (battLevel >= 100 || i.getIntExtra(BatteryManager.EXTRA_STATUS, 0) == BatteryManager.BATTERY_STATUS_FULL);
                 int prev = lastLevel; lastLevel = battLevel;
                 if (sticky || prev < 0) { fullDone = full; lowDone = battLevel <= P.i("lowLevel"); critDone = battLevel <= 5; }   // starting up: only changes from now on are news
@@ -801,7 +867,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
             case Intent.ACTION_POWER_CONNECTED:
                 if (unplugPending) { unplugPending = false; H.removeCallbacks(unplugged); break; }   // a loose cable blinked: still the same charge
                 plugAt = System.currentTimeMillis(); plugLevel = battLevel;
-                if (P.b("charge")) { Live c = chargeLive(); c.until = System.currentTimeMillis() + 1000L * Math.max(2, P.i("chargeSec")); put(c, false); if (P.b("chargeFull") && screenOn) fullCharge(); }
+                if (P.b("charge")) { Live c = chargeLive(); c.until = P.b("chargeStay") ? 0 : System.currentTimeMillis() + 1000L * Math.max(2, P.i("chargeSec")); put(c, false); H.postDelayed(this::render, 8300); if (P.b("chargeFull") && screenOn) fullCharge(); }   // stays until you unplug (swipe sideways to see other things)
                 break;
             case Intent.ACTION_POWER_DISCONNECTED:
                 H.removeCallbacks(unplugged); unplugPending = true; H.postDelayed(unplugged, 1500); break;
@@ -963,20 +1029,22 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         try { if (Build.VERSION.SDK_INT >= 33) registerReceiver(rxPkg, pf, Context.RECEIVER_EXPORTED); else registerReceiver(rxPkg, pf); } catch (Throwable ignored) { }
         // screenshots (needs the photos permission)
         startShotWatch();
-        H.postDelayed(listenerWatch, 30000);
+        H.post(listenerWatch);   // at once, then after 1 s, 3 s, 8 s, then every 30 s
         H.post(speedTick); H.postDelayed(storageCheck, 60000); H.postDelayed(calendarRun, 5000); H.postDelayed(waterRun, 60000L * Math.max(1, P.i("waterMin")));
         if (P.l("timerEnd") > System.currentTimeMillis()) showTimer();
         featSig = featSignature();
     }
     private boolean rotOn; private android.database.ContentObserver rotObs;
     /** notification reading must stay connected for notifications to show: if Android dropped it, ask it to connect again */
+    private int listenerTries;
     private final Runnable listenerWatch = new Runnable() { public void run() {
+        MusicWatch.start(IslandService.this);
         try {
             String on = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
             if (NotifService.I == null && on != null && on.contains(getPackageName()) && Build.VERSION.SDK_INT >= 24)
                 android.service.notification.NotificationListenerService.requestRebind(new android.content.ComponentName(IslandService.this, NotifService.class));
         } catch (Throwable ignored) { }
-        H.postDelayed(this, 60000);
+        int t = listenerTries++; H.postDelayed(this, t == 0 ? 1000 : t == 1 ? 3000 : t == 2 ? 8000 : 30000);
     } };
     private void stopExtras() {
         try { if (rotObs != null) getContentResolver().unregisterContentObserver(rotObs); } catch (Throwable ignored) { }
@@ -1084,7 +1152,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         if (!P.b("fCalendar") || !granted(Manifest.permission.READ_CALENDAR)) { engine.remove("cal"); H.postDelayed(this, 15 * 60000L); return; }
         long now = System.currentTimeMillis(), lead = 60000L * Math.max(1, P.i("calLead")), next = 5 * 60000L;
         String[] proj = {android.provider.CalendarContract.Instances.TITLE, android.provider.CalendarContract.Instances.BEGIN, android.provider.CalendarContract.Instances.END, android.provider.CalendarContract.Instances.EVENT_LOCATION, android.provider.CalendarContract.Instances.ALL_DAY,
-                android.provider.CalendarContract.Instances.SELF_ATTENDEE_STATUS, android.provider.CalendarContract.Instances.STATUS, android.provider.CalendarContract.Instances.VISIBLE};
+                android.provider.CalendarContract.Instances.SELF_ATTENDEE_STATUS, android.provider.CalendarContract.Instances.STATUS, android.provider.CalendarContract.Instances.VISIBLE, android.provider.CalendarContract.Instances.EVENT_ID};
         Live found = null; long foundBegin = Long.MAX_VALUE;
         try (Cursor c = android.provider.CalendarContract.Instances.query(getContentResolver(), proj, now - 3600000L, now + lead)) {
             while (c != null && c.moveToNext()) {
@@ -1095,6 +1163,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
                 if (b > now) { l.countDown = true; l.chronoBase = SystemClock.elapsedRealtime() + (b - now); l.sub = "Starts soon"; l.until = b + 60000; next = Math.min(next, b - now + 1000); }
                 else { l.chronoBase = SystemClock.elapsedRealtime() - (now - b); l.sub = "Now"; l.until = Math.min(e, b + 10 * 60000L); }
                 l.color = Ui.RED; found = l;
+                try { int ei = c.getColumnIndex(android.provider.CalendarContract.Instances.EVENT_ID); if (ei >= 0) l.payload = new Intent(Intent.ACTION_VIEW, android.content.ContentUris.withAppendedId(android.provider.CalendarContract.Events.CONTENT_URI, c.getLong(ei))).putExtra(android.provider.CalendarContract.EXTRA_EVENT_BEGIN_TIME, b).putExtra(android.provider.CalendarContract.EXTRA_EVENT_END_TIME, e); } catch (Throwable ignored) { }   // tap: that very event
             }
         } catch (Throwable ignored) { }
         if (found != null) put(found, false); else { engine.remove("cal"); render(); }
@@ -1278,7 +1347,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
     private void copyCode(Live l) {
         if (l == null || l.extra.isEmpty()) return;
         copy(l.extra, true);
-        if (P.b("haptic") && island != null) island.pill.performHapticFeedback(Build.VERSION.SDK_INT >= 30 ? android.view.HapticFeedbackConstants.CONFIRM : android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+        Haptic.buzz(this, Haptic.OK);
         engine.remove(l.key); if (expanded) collapse();
         alert("copied", "Code " + l.extra + " copied", "done", Ui.GREEN);
     }

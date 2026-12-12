@@ -35,9 +35,7 @@ import java.util.Set;
 public class NotifService extends NotificationListenerService {
     static NotifService I;
     private final Handler h = new Handler(Looper.getMainLooper());
-    private MediaSessionManager msm; MediaController mc; private MediaController.Callback mcb;
     private final Map<String, Integer> iconColors = new HashMap<>();
-    private Bitmap lastArt; private Object lastBlur; private int lastArtColor;
 
     static final Set<String> NAV_APPS = new HashSet<>(Arrays.asList("com.google.android.apps.maps", "com.waze", "com.here.app.maps", "net.osmand", "net.osmand.plus", "com.sygic.aura", "app.organicmaps", "com.mapswithme.maps.pro", "ru.yandex.yandexnavi", "com.tomtom.gplay.navapp", "com.google.android.apps.mapslite"));
     static final Set<String> DELIVERY_APPS = new HashSet<>(Arrays.asList("in.swiggy.android", "com.application.zomato", "com.ubercab.eats", "com.dd.doordash", "com.grofers.customerapp", "com.zeptoconsumerapp",
@@ -70,12 +68,7 @@ public class NotifService extends NotificationListenerService {
 
     @Override public void onListenerConnected() {
         I = this; P.init(this);
-        try {
-            msm = (MediaSessionManager) getSystemService(Context.MEDIA_SESSION_SERVICE);
-            ComponentName me = new ComponentName(this, NotifService.class);
-            msm.addOnActiveSessionsChangedListener(this::sessions, me, h);
-            sessions(msm.getActiveSessions(me));
-        } catch (Throwable ignored) { }
+        MusicWatch.start(this);   // the music players (also started by the island service, so music never waits for this listener)
         try { StatusBarNotification[] all = getActiveNotifications(); if (all != null) for (StatusBarNotification s : all) handle(s, false); } catch (Throwable ignored) { }
         unread(0);
         h.postDelayed(this::syncHide, 3000);
@@ -83,8 +76,6 @@ public class NotifService extends NotificationListenerService {
 
     @Override public void onListenerDisconnected() {
         if (I == this) I = null;
-        try { if (mc != null && mcb != null) mc.unregisterCallback(mcb); } catch (Throwable ignored) { }
-        mc = null;
         if (Build.VERSION.SDK_INT >= 24) try { requestRebind(new ComponentName(this, NotifService.class)); } catch (Throwable ignored) { }
     }
 
@@ -271,60 +262,6 @@ public class NotifService extends NotificationListenerService {
         int c = Color.rgb((int) (r / n), (int) (g / n), (int) (bl / n)); Color.colorToHSV(c, hsv); hsv[1] = Math.min(1f, hsv[1] * 1.25f); hsv[2] = Math.max(0.75f, hsv[2]);
         return Color.HSVToColor(hsv);
     }
-
-    // ---------------- music ----------------
-    private void sessions(List<MediaController> list) {
-        if (list == null) return;
-        MediaController pick = null;
-        for (MediaController c : list) { if (P.inSet("musicBlock", c.getPackageName())) continue; PlaybackState st = c.getPlaybackState(); if (st != null && st.getState() == PlaybackState.STATE_PLAYING) { pick = c; break; } if (pick == null) pick = c; }
-        if (pick != null && mc != null && pick.getSessionToken().equals(mc.getSessionToken())) { pushMusic(); return; }
-        try { if (mc != null && mcb != null) mc.unregisterCallback(mcb); } catch (Throwable ignored) { }
-        mc = pick;
-        if (mc == null) { IslandService.removeKey("music"); return; }
-        mcb = new MediaController.Callback() {
-            @Override public void onPlaybackStateChanged(PlaybackState state) { pushMusic(); }
-            @Override public void onMetadataChanged(MediaMetadata metadata) { pushMusic(); }
-            @Override public void onSessionDestroyed() { IslandService.removeKey("music"); mc = null; if (msm != null) try { sessions(msm.getActiveSessions(new ComponentName(NotifService.this, NotifService.class))); } catch (Throwable ignored) { } }
-        };
-        mc.registerCallback(mcb, h);
-        pushMusic();
-    }
-
-    void pushMusic() {
-        if (mc == null || !P.b("music") || P.inSet("musicBlock", mc.getPackageName())) { IslandService.removeKey("music"); return; }
-        MediaMetadata md = mc.getMetadata(); PlaybackState st = mc.getPlaybackState();
-        if (md == null || st == null) { IslandService.removeKey("music"); return; }
-        int s = st.getState();
-        if (s == PlaybackState.STATE_STOPPED || s == PlaybackState.STATE_NONE || s == PlaybackState.STATE_ERROR) { IslandService.removeKey("music"); return; }
-        String title = cs(md.getText(MediaMetadata.METADATA_KEY_TITLE)), artist = cs(md.getText(MediaMetadata.METADATA_KEY_ARTIST));
-        if (artist.isEmpty()) artist = cs(md.getText(MediaMetadata.METADATA_KEY_ALBUM_ARTIST));
-        if (P.b("musicOnlyAudio") && artist.isEmpty() && cs(md.getText(MediaMetadata.METADATA_KEY_ALBUM)).isEmpty()) { IslandService.removeKey("music"); return; }
-        Live l = new Live("music", Live.MUSIC); l.pkg = mc.getPackageName(); l.title = title.isEmpty() ? label(l.pkg) : title; l.text = artist; l.sub = label(l.pkg);
-        l.album = cs(md.getText(MediaMetadata.METADATA_KEY_ALBUM));
-        l.icon = appIcon(l.pkg); l.payload = mc; l.posted = System.currentTimeMillis();
-        Bitmap art = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART); if (art == null) art = md.getBitmap(MediaMetadata.METADATA_KEY_ART); if (art == null) art = md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
-        if (art != null) {
-            if (art != lastArt) { lastArt = art; Bitmap small = Bitmap.createScaledBitmap(art, 24, 24, true); lastArtColor = dominant(small); lastBlur = Bitmap.createScaledBitmap(art, 10, 10, true); }
-            l.art = art; l.bg = lastBlur; l.color = lastArtColor;
-        }
-        l.max = (int) Math.max(0, md.getLong(MediaMetadata.METADATA_KEY_DURATION));
-        l.playing = s == PlaybackState.STATE_PLAYING || s == PlaybackState.STATE_BUFFERING;
-        long pos = st.getPosition();
-        if (l.playing && st.getLastPositionUpdateTime() > 0) pos += (long) ((SystemClock.elapsedRealtime() - st.getLastPositionUpdateTime()) * st.getPlaybackSpeed());
-        l.progress = (int) Math.max(0, pos); l.chronoBase = SystemClock.elapsedRealtime();
-        if (!l.playing) l.until = System.currentTimeMillis() + 60000L * Math.max(1, P.i("musicPausedMin"));
-        IslandService.postLive(l);
-    }
-
-    void media(String what, Object arg) {
-        if (mc == null) return; MediaController.TransportControls t = mc.getTransportControls();
-        switch (what) {
-            case "play": t.play(); break; case "pause": t.pause(); break; case "next": t.skipToNext(); break; case "prev": t.skipToPrevious(); break;
-            case "seek": t.seekTo((Long) arg); break;
-            case "rew": case "ffw": { PlaybackState st = mc.getPlaybackState(); if (st == null) return; long p = st.getPosition(); if (st.getState() == PlaybackState.STATE_PLAYING && st.getLastPositionUpdateTime() > 0) p += SystemClock.elapsedRealtime() - st.getLastPositionUpdateTime(); t.seekTo(Math.max(0, p + ("ffw".equals(what) ? 10000 : -10000))); break; }
-        }
-    }
-    void open() { try { if (mc != null && mc.getSessionActivity() != null) IslandService.sendPI(mc.getSessionActivity(), null); else IslandService.launch(mc.getPackageName()); } catch (Throwable ignored) { } }
 
     // ---------------- no double pop-ups ----------------
     // With the companion link (Setup › No double pop-ups) a notification listener may change other apps' notification channels.

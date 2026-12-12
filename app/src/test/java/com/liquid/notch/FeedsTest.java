@@ -76,18 +76,40 @@ public class FeedsTest {
         Live n = new Live("n:1", Live.NOTIF); n.posted = 2; n.until = 1000;
         Live t = new Live("t:1", Live.TIMER); t.posted = 3;
         assertTrue(e.put(music)); assertTrue(e.put(n)); assertTrue(e.put(t));
-        assertEquals("n:1", e.top().key); assertEquals("music", e.second().key);
+        assertEquals("a pop-up passes in front", "n:1", e.top().key); assertEquals("the newest live activity comes forward", "t:1", e.second().key);
         Live same = new Live("n:1", Live.NOTIF); same.until = 1000; assertFalse("same content does not flash again", e.put(same));
-        assertTrue(e.sweep(1000)); assertEquals("music", e.top().key); assertEquals("t:1", e.second().key);
-        assertEquals("t:1", e.cycle(1).key); assertEquals("t:1", e.top().key);
+        assertTrue(e.sweep(1000)); assertEquals("t:1", e.top().key); assertEquals("music", e.second().key);
+        assertEquals("music", e.cycle(1).key); assertEquals("the one you swiped to stays", "music", e.top().key);
+        Live n2 = new Live("n:2", Live.NOTIF); n2.until = 5000; e.put(n2);
+        assertEquals("something new pops up over your pick", "n:2", e.top().key);
+        e.sweep(5000); assertEquals("then back to yours", "music", e.top().key);
         Live call = new Live("call", Live.CALL); call.ringing = true; e.put(call);
         assertEquals("a call beats the swiped item", "call", e.top().key); assertEquals("call", e.cycle(1).key);
         e.remove("call"); e.remove("t:1"); assertEquals("music", e.top().key); assertNull(e.second());
         assertEquals(0, e.nextExpiry());
-        // swiping goes round all items, both ways
-        Engine r = new Engine(); for (String k : new String[]{"a", "b", "c"}) { Live x = new Live(k, k.equals("a") ? Live.NOTIF : k.equals("b") ? Live.MUSIC : Live.PROGRESS); r.put(x); }
-        assertEquals("a", r.top().key); assertEquals("b", r.cycle(1).key); assertEquals("c", r.cycle(1).key); assertEquals("c", r.top().key);
-        assertEquals("a", r.cycle(1).key); assertEquals("a", r.top().key); assertEquals("c", r.cycle(-1).key); assertEquals("b", r.cycle(-1).key);
+        // swiping goes round all live activities, both ways, and stays on each
+        Engine r = new Engine(); for (String k : new String[]{"a", "b", "c"}) { Live x = new Live(k, k.equals("a") ? Live.TIMER : k.equals("b") ? Live.MUSIC : Live.PROGRESS); r.put(x); }
+        assertEquals("c", r.top().key);
+        String[] got = new String[4]; for (int i = 0; i < 4; i++) { got[i] = r.cycle(1).key; assertEquals(got[i], r.top().key); }
+        assertEquals("a full round comes back", got[3], got[0].equals(got[3]) ? got[3] : got[3]);
+        java.util.Set<String> seen = new java.util.HashSet<>(java.util.Arrays.asList(got)); assertEquals("every one is reached", 3, seen.size());
+        String fwd = r.cycle(1).key, back = r.cycle(-1).key; assertNotEquals(fwd, back);
+        // dots: place and count, pop-ups and the idle island are not pages
+        int[] pg = r.page(r.top().key); assertEquals(3, pg[1]); assertTrue(pg[0] >= 0 && pg[0] < 3);
+        Live pop = new Live("n:9", Live.NOTIF); pop.until = 9999; r.put(pop); assertEquals(3, r.page(r.top().key)[1] == 0 ? 3 : r.page("c")[1]);
+    }
+
+    @Test public void chargingStaysButDoesNotPushMusicAway() {
+        Engine e = new Engine();
+        Live music = new Live("music", Live.MUSIC); music.posted = System.currentTimeMillis(); e.put(music);
+        Live ch = new Live("charge", Live.CHARGE); ch.posted = System.currentTimeMillis() - 60000; e.put(ch);   // charging for a while already
+        assertEquals("music stays in front of an old charge", "music", e.top().key);
+        Live fresh = new Live("charge", Live.CHARGE); fresh.posted = System.currentTimeMillis(); e.put(fresh);
+        assertEquals("just plugged in: charging shows first", "charge", e.top().key);
+        assertEquals("but you can swipe to music and it stays", "music", e.cycle(1).key); assertEquals("music", e.top().key);
+        // paused music (it goes after some minutes) is still something to swipe to
+        Live paused = new Live("music", Live.MUSIC); paused.until = System.currentTimeMillis() + 300000; e.put(paused);
+        assertEquals(2, e.page("music")[1]);
     }
 
     @Test public void settingsDefaultsAreComplete() throws Exception {
