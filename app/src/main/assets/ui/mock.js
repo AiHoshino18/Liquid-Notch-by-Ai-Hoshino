@@ -4,7 +4,7 @@ window.LNMock = (function () {
   const st = {"a11y":true,"listener":true,"running":true,"version":"8.0","build":1765432100,"repo":"you/liquid-notch","maker":"OnePlus","sdk":35,"phone":true,"bt":true,"notif":true,"battery":false,"install":true,"write":false,"dnd":false,"blocker":false,"location":false,"activity":false,"btImg":false,"calendar":false,"linked":true,"photos":false,"pics":{},"base":""};
   const q = new URLSearchParams(location.search); if (q.get('setup')) { st.a11y = false; st.listener = false; st.battery = false; st.linked = false; st.restricted = q.get('rs') || 'restricted'; D.setupDone = false; }
   if (q.get('done')) q.get('done').split(',').forEach(k => { st[k] = true; });
-  if (q.get('pics')) { st.base = q.get('pics'); st.pics = {'accessibility-gif-pic': 1, 'notification-access-gif-pic': 1, 'background-allow-gif-pic': 1, 'full-control-gif-pic': 1}; }
+  if (q.get('pics')) { st.base = q.get('pics'); st.pics = {'accessibility-gif-pic': 1, 'notification-access-gif-pic': 1, 'background-allow-gif-pic': 1, 'full-control-gif-pic': 1, 'background-activity-gif-pic': 1}; }
   const apps = [["com.whatsapp","WhatsApp","#25D366"],["com.instagram.android","Instagram","#E1306C"],["com.spotify.music","Spotify","#1DB954"],["com.google.android.youtube","YouTube","#FF0000"],["in.swiggy.android","Swiggy","#FC8019"],["org.telegram.messenger","Telegram","#2AABEE"],["com.google.android.apps.maps","Maps","#34A853"],["com.android.chrome","Chrome","#4285F4"]];
   return {
     get: () => JSON.stringify(D), put: (k, v) => { D[k] = JSON.parse(v); }, status: () => JSON.stringify(st),

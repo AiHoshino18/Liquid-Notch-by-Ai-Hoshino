@@ -206,6 +206,7 @@ public class MainActivity extends Activity {
                         else open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); break;
                     case "appinfo": open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); break;
                     case "battery": open(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); break;
+                    case "bgactivity": new Thread(this::openBackgroundActivity).start(); break;   // the phone's own page: Allow background activity + Allow auto launch (like Liquid Dark)
                     case "install": open(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()))); break;
                     case "write": open(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + getPackageName()))); break;
                     case "dnd": open(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)); break;
@@ -352,6 +353,71 @@ public class MainActivity extends Activity {
         }
         if (req == 14) { if (res == RESULT_OK) { toast("Linked. Choose the apps below."); NotifService.syncHideNow(); } else toast("Not linked"); }
         send("resume", "{}");
+    }
+
+    // ---------------- "Allow background activity" + "Allow auto launch": the phone's own per-app power page (ported from Liquid Dark) ----------------
+    /** OnePlus / OPPO / Realme (ColorOS, OxygenOS): the app's "Power consumption controls" page; other phones: Android's Battery usage page, then the maker's own page;
+     *  when nothing opens directly, App info (its "Battery usage" row is that page) with a short hint. */
+    private void openBackgroundActivity() {
+        String pkg = getPackageName(); Uri u = Uri.parse("package:" + pkg); String via = "";
+        if (oplusFamily()) { if (openOplusPage(pkg)) via = "oplus"; else if (tryStart(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, u))) via = "app-info"; }
+        if (via.isEmpty()) {
+            if (tryStart(new Intent("android.settings.VIEW_ADVANCED_POWER_USAGE_DETAIL", u))) via = "battery-usage";
+            else if (openOemPage(pkg)) via = "oem";
+            else { android.content.ComponentName f = null; try { f = powerPageScan(); } catch (Throwable ignored) { } if (f != null && bgStart(f, pkg)) via = "scan"; }
+            if (via.isEmpty()) { Intent mi = new Intent(); mi.setClassName("com.miui.powerkeeper", "com.miui.powerkeeper.ui.HiddenAppsConfigActivity"); mi.putExtra("package_name", pkg); mi.putExtra("package_label", "Liquid Notch"); if (tryStart(mi)) via = "miui"; }
+            if (via.isEmpty() && tryStart(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, u))) via = "app-info";
+        }
+        if ("app-info".equals(via)) h.post(() -> android.widget.Toast.makeText(this, "Tap Battery usage, then turn on Allow background activity and Allow auto launch.", android.widget.Toast.LENGTH_LONG).show());
+        if (via.isEmpty()) toast("Could not open that screen on this phone");
+    }
+    private boolean tryStart(Intent i) { try { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i); return true; } catch (Throwable e) { return false; } }
+    private static boolean oplusFamily() { String m = (Build.MANUFACTURER + " " + Build.BRAND).toLowerCase(Locale.ROOT); return m.contains("oneplus") || m.contains("oppo") || m.contains("realme"); }
+    private boolean bgStart(android.content.ComponentName c, String pkg) {
+        Intent i = new Intent(); i.setComponent(c); i.setData(Uri.parse("package:" + pkg));
+        i.putExtra("package_name", pkg); i.putExtra("packageName", pkg); i.putExtra("pkg_name", pkg); i.putExtra("android.intent.extra.PACKAGE_NAME", pkg);
+        return tryStart(i);
+    }
+    private volatile android.content.ComponentName oplusCache;
+    private boolean openOplusPage(String pkg) {
+        if (oplusCache != null && bgStart(oplusCache, pkg)) return true;
+        String[][] known = {{"com.oplus.battery", "com.oplus.powermanager.fuelgaue.PowerControlActivity"}, {"com.oplus.battery", "com.oplus.powermanager.fuelgaue.PowerConsumptionActivity"}, {"com.coloros.oppoguardelf", "com.coloros.powermanager.fuelgaue.PowerConsumptionActivity"}};
+        for (String[] k : known) { android.content.ComponentName c = new android.content.ComponentName(k[0], k[1]); if (bgStart(c, pkg)) { oplusCache = c; return true; } }
+        android.content.ComponentName f = null; try { f = powerPageScan(); } catch (Throwable ignored) { }
+        if (f != null && bgStart(f, pkg)) { oplusCache = f; return true; }
+        return false;
+    }
+    /** an exported page of a pre-installed battery / power app that looks like the per-app power page ("power consumption", then "app battery detail") */
+    @SuppressWarnings("deprecation")
+    private android.content.ComponentName powerPageScan() {
+        PackageManager pm = getPackageManager(); android.content.ComponentName best = null; int bestRank = 99;
+        for (android.content.pm.PackageInfo pi : pm.getInstalledPackages(PackageManager.GET_ACTIVITIES)) {
+            if (pi.activities == null || pi.applicationInfo == null || (pi.applicationInfo.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) == 0) continue;
+            String pk = pi.packageName.toLowerCase(Locale.ROOT);
+            if (pk.startsWith("com.android.settings") || pk.startsWith("com.google.android.settings")) continue;
+            if (!(pk.contains("battery") || pk.contains("power") || pk.contains("oppoguard") || pk.contains("oplus") || pk.contains("coloros") || pk.contains("oneplus") || pk.contains("settings"))) continue;
+            for (android.content.pm.ActivityInfo ai : pi.activities) {
+                if (ai.name == null || !ai.exported || !ai.enabled) continue;
+                String n = ai.name.toLowerCase(Locale.ROOT); if (n.contains("advancedpowerusage")) continue;
+                int r = (n.contains("powerconsumption") || n.endsWith("powercontrolactivity")) ? 0 : (n.contains("appbatterydetail") || n.contains("appbatteryusage") || n.contains("appbatterymanage")) ? 1
+                        : (n.contains("batterydetail") || n.contains("powerdetail") || n.contains("powerusagedetail") || (n.contains("fuelgaue") && n.contains("detail"))) ? 2 : -1;
+                if (r >= 0 && r < bestRank) { bestRank = r; best = new android.content.ComponentName(ai.packageName, ai.name); }
+            }
+        }
+        return best;
+    }
+    /** the phone maker's page with the background / auto-start switch (Vivo, Samsung, Huawei, Xiaomi, Asus, Tecno) */
+    private boolean openOemPage(String pkg) {
+        String m = (Build.MANUFACTURER + " " + Build.BRAND).toLowerCase(Locale.ROOT); java.util.List<String[]> c = new java.util.ArrayList<>();
+        if (m.contains("oppo") || m.contains("realme") || m.contains("oneplus")) { c.add(new String[]{"com.oplus.battery", "com.oplus.powermanager.fuelgaue.PowerUsageModelActivity"}); c.add(new String[]{"com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"}); }
+        if (m.contains("vivo") || m.contains("iqoo")) { c.add(new String[]{"com.vivo.abe", "com.vivo.applicationbehaviorengine.ui.ExcessivePowerManagerActivity"}); c.add(new String[]{"com.iqoo.powersaving", "com.iqoo.powersaving.PowerSavingManagerActivity"}); c.add(new String[]{"com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"}); }
+        if (m.contains("samsung")) { c.add(new String[]{"com.samsung.android.lool", "com.samsung.android.sm.battery.ui.usage.CheckableAppListActivity"}); c.add(new String[]{"com.samsung.android.lool", "com.samsung.android.sm.ui.battery.BatteryActivity"}); }
+        if (m.contains("huawei") || m.contains("honor")) { c.add(new String[]{"com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"}); c.add(new String[]{"com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity"}); }
+        if (m.contains("xiaomi") || m.contains("redmi") || m.contains("poco")) c.add(new String[]{"com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"});
+        if (m.contains("asus")) c.add(new String[]{"com.asus.mobilemanager", "com.asus.mobilemanager.autostart.AutoStartActivity"});
+        if (m.contains("tecno") || m.contains("infinix") || m.contains("itel")) c.add(new String[]{"com.transsion.phonemaster", "com.cyin.himgr.autostart.AutoStartActivity"});
+        for (String[] x : c) { Intent i = new Intent(); i.setClassName(x[0], x[1]); i.putExtra("package_name", pkg); i.putExtra("packageName", pkg); if (tryStart(i)) return true; }
+        return false;
     }
 
     // Accessibility step 2 ("OK"): show the HOME SCREEN first, then close. Closing alone makes Android show the previous app (e.g. YouTube) instead of home.

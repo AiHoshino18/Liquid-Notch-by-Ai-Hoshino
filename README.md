@@ -178,7 +178,8 @@ It works with the apps you already use. Install it, follow the cards (Accessibil
    1. **Accessibility** (first: it draws the island). On Android 13 and newer it is locked for apps from GitHub until you allow **Restricted settings**; the cards show how.
    2. **Notification access** (the island can't show notifications without it).
    3. **Run in the background** (so Android never closes the island).
-   4. **No double pop-ups** (optional, but nice).
+   4. **Background activity & auto launch** (your phone's own Battery usage switches; Liquid Notch opens that page for you).
+   5. **No double pop-ups** (optional, but nice).
 4. Updates come by themselves. An open app finds a new version within seconds; tap Install and your settings stay.
 
 **Why these permissions?** Accessibility draws the island above other apps and reads the volume keys; it doesn't read other apps. Notification access shows your notifications in the island. Phone, Bluetooth, calendar, location, activity and photos are optional and only for the features that say so.

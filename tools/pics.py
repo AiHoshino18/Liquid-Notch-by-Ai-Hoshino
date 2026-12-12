@@ -5,10 +5,10 @@ Usage: pics.py [folder-to-resend | all | nothing]   Prints the folders that chan
 import json, os, subprocess, sys, time
 
 FOLDERS = ["notification-popup-gif-pic", "update-popup-gif-pic", "splash-pic", "background-allow-gif-pic", "credit-gif-pic", "app-logo-pic",
-           "accessibility-gif-pic", "notification-access-gif-pic", "full-control-gif-pic"]
+           "accessibility-gif-pic", "notification-access-gif-pic", "full-control-gif-pic", "background-activity-gif-pic"]
 NAMES = {"notification popup": "notification-popup-gif-pic", "update popup": "update-popup-gif-pic", "splash": "splash-pic",
          "background allow": "background-allow-gif-pic", "credits": "credit-gif-pic", "app logo": "app-logo-pic",
-         "accessibility": "accessibility-gif-pic", "notification access": "notification-access-gif-pic", "full control": "full-control-gif-pic"}
+         "accessibility": "accessibility-gif-pic", "notification access": "notification-access-gif-pic", "full control": "full-control-gif-pic", "background activity": "background-activity-gif-pic"}
 EXT = (".gif", ".png", ".jpg", ".jpeg", ".webp")
 
 def git(*a):

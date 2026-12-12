@@ -21,8 +21,8 @@ final class Remote {
     private Remote() {}
     static final String POPUP = "notification-popup-gif-pic", UPDATE = "update-popup-gif-pic", SPLASH = "splash-pic", BGALLOW = "background-allow-gif-pic",
             CREDIT = "credit-gif-pic", LOGO = "app-logo-pic",
-            A11Y = "accessibility-gif-pic", NACCESS = "notification-access-gif-pic", FULL = "full-control-gif-pic";   // shown before each setup step
-    static final String[] ALL = {SPLASH, POPUP, UPDATE, BGALLOW, CREDIT, LOGO, A11Y, NACCESS, FULL};
+            A11Y = "accessibility-gif-pic", NACCESS = "notification-access-gif-pic", FULL = "full-control-gif-pic", BGACT = "background-activity-gif-pic";   // shown before each setup step
+    static final String[] ALL = {SPLASH, POPUP, UPDATE, BGALLOW, CREDIT, LOGO, A11Y, NACCESS, FULL, BGACT};
 
     static String base() {
         String r = BuildConfig.REPO; if (r == null || r.isEmpty() || !r.contains("/")) return null;
