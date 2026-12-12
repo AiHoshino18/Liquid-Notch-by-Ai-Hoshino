@@ -1,0 +1,140 @@
+package com.liquid.notch;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.SweepGradient;
+import android.graphics.Matrix;
+import android.os.SystemClock;
+import android.view.View;
+
+/** Animated drawings: music wave, charging styles, progress ring, edge-lighting border. They only animate while on screen. */
+final class Anim {
+    private Anim() {}
+    // every animation redraws on the screen's own frame clock: 60, 90 or 120 frames a second, whatever the phone does
+
+    /** Music wave: 0 bars, 1 line, 2 dots. Moves while playing, rests when paused. */
+    static final class Wave extends View {
+        int style, color; boolean playing; private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG); private final Path path = new Path();
+        Wave(Context c, int style, int color) { super(c); this.style = style; this.color = color; p.setStrokeCap(Paint.Cap.ROUND); }
+        @Override protected void onDraw(Canvas c) {
+            float w = getWidth(), h = getHeight(), t = SystemClock.uptimeMillis() / 1000f; int n = 5;
+            p.setColor(color);
+            if (style == 1) {
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(Math.max(2, h * 0.09f)); path.reset();
+                for (int x = 0; x <= w; x += 2) { float amp = playing ? h * 0.32f * (0.6f + 0.4f * (float) Math.sin(t * 2.1 + x * 0.05)) : h * 0.04f;
+                    float y = h / 2 + amp * (float) Math.sin(x / w * Math.PI * 3 + t * 7); if (x == 0) path.moveTo(x, y); else path.lineTo(x, y); }
+                c.drawPath(path, p);
+            } else {
+                p.setStyle(Paint.Style.FILL); float bw = w / (n * 1.8f), gap = (w - n * bw) / (n - 1);
+                for (int i = 0; i < n; i++) {
+                    float k = playing ? 0.25f + 0.75f * Math.abs((float) Math.sin(t * (3.1 + i * 0.73) + i * 1.7)) : 0.18f;
+                    float bh = Math.max(bw, h * 0.9f * k), x = i * (bw + gap);
+                    if (style == 2) c.drawCircle(x + bw / 2, h / 2 - (bh - bw) / 2 * (i % 2 == 0 ? 1 : -1) * 0.5f, bw / 2 * (0.7f + 0.6f * k), p);
+                    else c.drawRoundRect(x, (h - bh) / 2, x + bw, (h + bh) / 2, bw / 2, bw / 2, p);
+                }
+            }
+            if (playing && isAttachedToWindow()) postInvalidateOnAnimation();
+        }
+        void set(boolean play, int col) { playing = play; color = col; invalidate(); }
+    }
+
+    /** Charging: 0 ring, 1 battery, 2 liquid, 3 pulse. small = in the island, big = expanded / full screen */
+    static final class Charge extends View {
+        int style, level, color; boolean charging = true; private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF r = new RectF(); private final Path path = new Path();
+        Charge(Context c, int style, int level, int color) { super(c); this.style = style; this.level = level; this.color = color; }
+        @Override protected void onDraw(Canvas c) {
+            float w = getWidth(), h = getHeight(), s = Math.min(w, h), cx = w / 2, cy = h / 2, t = SystemClock.uptimeMillis() / 1000f, f = level / 100f;
+            switch (style) {
+                case 1: { // battery shape
+                    float bw = Math.min(w, s * 1.7f), bh = bw * 0.5f, l = cx - bw / 2, tp = cy - bh / 2;
+                    p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(Math.max(2, bh * 0.08f)); p.setColor(0x99FFFFFF);
+                    r.set(l, tp, l + bw * 0.92f, tp + bh); c.drawRoundRect(r, bh * 0.22f, bh * 0.22f, p);
+                    p.setStyle(Paint.Style.FILL); c.drawRoundRect(l + bw * 0.93f, cy - bh * 0.18f, l + bw, cy + bh * 0.18f, bh * 0.08f, bh * 0.08f, p);
+                    float in = bh * 0.12f, pulse = charging ? 0.85f + 0.15f * (float) Math.sin(t * 4) : 1f; p.setColor(color); p.setAlpha((int) (255 * pulse));
+                    c.drawRoundRect(l + in, tp + in, l + in + (bw * 0.92f - 2 * in) * Math.max(0.04f, f), tp + bh - in, bh * 0.14f, bh * 0.14f, p); p.setAlpha(255);
+                    break; }
+                case 2: { // liquid fill in a circle
+                    float rad = s / 2 * 0.92f; c.save(); path.reset(); path.addCircle(cx, cy, rad, Path.Direction.CW); c.clipPath(path);
+                    p.setStyle(Paint.Style.FILL); p.setColor(0x22FFFFFF); c.drawCircle(cx, cy, rad, p);
+                    float top = cy + rad - 2 * rad * f; path.reset(); path.moveTo(cx - rad, cy + rad);
+                    for (float x = -rad; x <= rad; x += Math.max(1, rad / 20)) path.lineTo(cx + x, top + rad * 0.07f * (float) Math.sin(x / rad * 6 + t * 5));
+                    path.lineTo(cx + rad, cy + rad); path.close();
+                    p.setShader(new LinearGradient(0, top, 0, cy + rad, Ui.lighten(color, 0.3f), color, Shader.TileMode.CLAMP)); c.drawPath(path, p); p.setShader(null);
+                    c.restore(); break; }
+                case 3: { // pulsing glow + bolt
+                    float k = 0.5f + 0.5f * (float) Math.sin(t * 3.2);
+                    p.setStyle(Paint.Style.FILL); p.setColor(color);
+                    for (int i = 3; i >= 1; i--) { p.setAlpha((int) (40 * k / i + 20)); c.drawCircle(cx, cy, s / 2 * (0.55f + 0.15f * i * (0.6f + 0.4f * k)) * 0.9f, p); }
+                    p.setAlpha(255); c.drawCircle(cx, cy, s * 0.3f, p); break; }
+                default: { // ring
+                    float st = Math.max(3, s * 0.1f), rad = s / 2 - st; p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(st); p.setStrokeCap(Paint.Cap.ROUND);
+                    p.setColor(0x33FFFFFF); c.drawCircle(cx, cy, rad, p);
+                    r.set(cx - rad, cy - rad, cx + rad, cy + rad); p.setColor(color);
+                    c.save(); c.rotate(charging ? (t * 40) % 360 : 0, cx, cy); c.drawArc(r, -90, 360 * Math.max(0.02f, f), false, p); c.restore(); }
+            }
+            if (charging && isAttachedToWindow()) postInvalidateOnAnimation();
+        }
+        void set(int lvl, boolean ch) { level = lvl; charging = ch; invalidate(); }
+    }
+
+    /** Progress ring with an optional centre text (downloads, deliveries, Bluetooth battery) */
+    static final class Ring extends View {
+        int value = -1, color; String label = ""; private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF r = new RectF();
+        Ring(Context c, int color) { super(c); this.color = color; }
+        @Override protected void onDraw(Canvas c) {
+            float s = Math.min(getWidth(), getHeight()), st = Math.max(2.5f, s * 0.12f), rad = s / 2 - st, cx = getWidth() / 2f, cy = getHeight() / 2f;
+            p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(st); p.setStrokeCap(Paint.Cap.ROUND); p.setColor(0x33FFFFFF); c.drawCircle(cx, cy, rad, p);
+            r.set(cx - rad, cy - rad, cx + rad, cy + rad); p.setColor(color);
+            if (value < 0) { float a = (SystemClock.uptimeMillis() / 3f) % 360; c.drawArc(r, a, 90, false, p); if (isAttachedToWindow()) postInvalidateOnAnimation(); }
+            else c.drawArc(r, -90, 3.6f * Math.min(100, value), false, p);
+            if (!label.isEmpty()) { p.setStyle(Paint.Style.FILL); p.setColor(0xFFFFFFFF); p.setTextAlign(Paint.Align.CENTER); p.setTextSize(s * 0.32f); c.drawText(label, cx, cy + s * 0.11f, p); }
+        }
+        void set(int v, String l) { value = v; label = l == null ? "" : l; invalidate(); }
+    }
+
+    /** Edge lighting ("flashy border"): a glowing line around the screen edge. colors: 0 rainbow, 1 app colour, 2 accent */
+    static final class Border extends View {
+        int width, speed, radius; int[] colors; private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF r = new RectF(); private final Matrix m = new Matrix();
+        private final long start = SystemClock.uptimeMillis(); long until; private SweepGradient sg; private float lastW, lastH;
+        Border(Context c, int width, int speed, int radius, int[] colors, long until) { super(c); this.width = width; this.speed = speed; this.radius = radius; this.colors = colors; this.until = until; p.setStyle(Paint.Style.STROKE); }
+        /** another notification while it glows: new colours, glow longer (no second window) */
+        void renew(int[] cols, long newUntil) { colors = cols; until = Math.max(until, newUntil); sg = null; invalidate(); }
+        @Override protected void onDraw(Canvas c) {
+            float w = getWidth(), h = getHeight(); long now = SystemClock.uptimeMillis();
+            if (sg == null || w != lastW || h != lastH) { int[] cs = new int[colors.length + 1]; System.arraycopy(colors, 0, cs, 0, colors.length); cs[colors.length] = colors[0]; sg = new SweepGradient(w / 2, h / 2, cs, null); lastW = w; lastH = h; }
+            m.setRotate(((now - start) / 1000f) * speed * 3.6f, w / 2, h / 2); sg.setLocalMatrix(m); p.setShader(sg);
+            float fade = Math.min(1f, Math.min((now - start) / 250f, (until - now) / 400f)); p.setAlpha((int) (255 * Math.max(0, fade)));
+            float sw = Ui.dp(width); p.setStrokeWidth(sw); r.set(sw / 2, sw / 2, w - sw / 2, h - sw / 2);
+            c.drawRoundRect(r, Ui.dp(radius), Ui.dp(radius), p);
+            if (now < until && isAttachedToWindow()) postInvalidateOnAnimation();
+        }
+    }
+
+    /** Camera ring: a battery ring and / or a pulsing notification light around the camera hole (shown while the island is hidden). */
+    static final class CamRing extends View {
+        int level = 50, light; boolean charging, battery, notify; float hole, width, gap;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG); private final RectF r = new RectF();
+        CamRing(Context c) { super(c); p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND); }
+        @Override protected void onDraw(Canvas c) {
+            float cx = getWidth() / 2f, cy = getHeight() / 2f, t = SystemClock.uptimeMillis() / 1000f, rad = hole / 2 + gap + width / 2;
+            p.setStrokeWidth(width); r.set(cx - rad, cy - rad, cx + rad, cy + rad);
+            if (battery) {
+                p.setColor(0x33FFFFFF); c.drawCircle(cx, cy, rad, p);
+                p.setColor(level <= 20 ? 0xFFFF453A : charging ? 0xFF30D158 : 0xFFFFFFFF);
+                c.save(); c.rotate(charging ? (t * 60) % 360 : 0, cx, cy); c.drawArc(r, -90, 3.6f * Math.max(2, level), false, p); c.restore();
+            }
+            if (notify) {
+                float k = 0.5f + 0.5f * (float) Math.sin(t * 3); float nr = battery ? rad + width + gap / 2 : rad;
+                p.setColor(light); p.setAlpha((int) (90 + 165 * k)); p.setStrokeWidth(width * (battery ? 0.8f : 1f)); c.drawCircle(cx, cy, nr, p); p.setAlpha(255);
+            }
+            if ((charging && battery || notify) && isAttachedToWindow()) postInvalidateOnAnimation();
+        }
+    }
+
+    static final int[] RAINBOW = {0xFFFF375F, 0xFFFF9F0A, 0xFFFFD60A, 0xFF30D158, 0xFF64D2FF, 0xFF5E5CE6, 0xFFBF5AF2};
+}

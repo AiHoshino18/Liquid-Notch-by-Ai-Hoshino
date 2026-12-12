@@ -1,0 +1,145 @@
+# Liquid Notch changes
+
+## 8.0: Only when it happens, always moving, and setup that shows you every tap
+
+- **Made with ♡ by Ai Hoshino ★:** About now has a Credits card, a heart and a little closing note. The project has a new README, a one-page website that the build publishes on GitHub Pages, and a social preview picture.
+- Setup comes first, one step at a time and Accessibility first: each step is a card with your own GIF on top, pictures of every tap (screenshots from a real phone, with bright marks in a different colour for each step) and a button that takes you there.
+- Android 13+ "Restricted setting" handled step by step: open Accessibility once, then App info › ⋮ › Allow restricted settings (Liquid Notch knows when it is done and skips straight to the switch), then turn it on and allow full control.
+- Cards never clash: one card at a time, in order (an update first, then the setup steps, then your popup), never under the splash and never while you are in Settings for a step. Not now only skips a step until you open the app again; then it asks again, and once Accessibility is on each card takes you straight to the next setting.
+- Then Notification access, Run in the background (with Battery usage › Allow background activity for OnePlus, Oppo, Realme, Xiaomi, Vivo, Samsung) and No double pop-ups (full notification control); once Accessibility is on, the island tells you what to tap while you are in Settings.
+- A new version is found right away too: an open Liquid Notch checks for updates every 1000 ms (closed: when it opens, and the island every 6 hours), downloads it, checks it and shows the Update ready card with your update GIF; tap Install and your settings stay.
+- Every picture and GIF changes right away: an open Liquid Notch checks one small file on GitHub every 1000 ms; every place a picture shows (the four setup cards, splash, popup, update card, About logo and credits, Notch disappears) swaps to your new upload at once, even inside a card that is already open, and shows nothing the moment its folder is emptied.
+- Three new picture folders for those steps: accessibility-gif-pic, notification-access-gif-pic and full-control-gif-pic (background-allow-gif-pic is used on its step too); resend works for them.
+- New app logo, splash and GitHub profile picture; a new logo still builds a new APK by itself, so every phone updates.
+- Every progress fill is liquid now: colours rise with a rippling edge, and sound, video and text fill left to right with a rippling edge too.
+- If Android disconnects notification reading, Liquid Notch reconnects it within a minute, so notifications keep reaching the island.
+- Every alert now fires only when the thing really happens: sound mode, headphones, airplane mode, Do Not Disturb, NFC, Bluetooth, battery saver and hotspot only on a real change (never repeated, never at start-up).
+- Battery low and critical at the moment it drops (not when you unplug an already-low phone); fully charged also for phones that stop at 80–85%; a loose cable no longer flashes unplugged and charging.
+- Clock changed only for a real change (the network nudges it all the time); time zone only when the zone changes.
+- Camera in use no longer fires for face unlock or the torch; microphone in use ignores the Hey Google listener and apps Android silences.
+- Bluetooth: only your paired devices, and a one-second drop-out is not a disconnect.
+- Internet: no internet also when Wi-Fi is connected but has no internet; back online only after you were told it was gone; no alerts while the screen is off or in airplane mode; Wi-Fi ↔ mobile data told once it settles.
+- Calls: missed, declined, not answered, voicemail and the real talk time from the call log; internet calls (WhatsApp, Telegram…) say when they end; a missed-call notice is no longer taken for a live call.
+- Notifications pop up only for real news: not when an app re-posts the same thing, adds your own reply, or brings back a message you already saw; Do Not Disturb is respected; codes are never shown twice.
+- Alarms only when they ring (not Upcoming alarm or Snoozing); recording only while it records; download complete only when it really finished; calendar skips events you declined or that were cancelled.
+- Chats: a friend's own words never pick the animation ("my streak is ending lol" is a chat, not a streak warning); the app's own wording does (Reacted ❤ to your message, 🎤 Voice message, sent you a Snap); shop and bank texts still show deliveries and payments.
+- Word matching fixed: train is not in training, rain not in brain, party not in third-party, gate not in navigate; a person's email stays an email.
+- Uploads and downloads use the animation itself as the progress, at full size: an Instagram story posting fills its own story ring, a reel fills up with colour, a voice clip's waves fill left to right, a download fills from the top; when it is done the animation pops; routes show the turn.
+- Brighter, smoother colours: every coloured shape blends its colour softly (lighter at the top, deeper at the bottom) instead of one flat tone, and story rings (Instagram, close friends, Live, highlights, Snapchat and Telegram stories) are one continuous turning gradient instead of separate coloured bands.
+- Every animation now has its own colour pair: the grey and dark parts of all 249 named animations take vivid colours (Instagram pinks and oranges, Snapchat purple and blue, Discord blurple, Telegram blue, Messenger violet, and a pair for each kind of event), white outlines get a light tint, and weather, sound mode, Wi-Fi, earbuds and battery get their own colours too.
+- Every animation shows an upload or download with its own colours, each in the way that fits it: clocks and circles fill around, charts, vehicles, sound and text fill left to right, everything else fills up like liquid.
+- The 12 animations that nothing used to trigger now have their real events: auto-rotate switched (new setting), phone cooled down after being hot, wireless and fast charging, casting your screen, items in your cart, card payments, wallet top-ups, continue straight and head north on a route, movie tickets, new TV episodes, plus account locked and texts in the Messages app.
+- No animation ever stands still: the ones that stopped after a second loop, every one keeps a soft breath, and after a while they slow down instead of freezing.
+- Fixed: small alert islands showed the animation's code name as text instead of the animation; calls, alarms, timers, charging and speed now move too.
+- 48 more tests (all passing).
+
+## 1.6.0: Social app features
+- 104 feature animations for Instagram, Snapchat, Discord, Telegram and Messenger (no logos, the features themselves).
+- Instagram: story ring, close friends, story replies, story mentions, reels, posts, carousels, double-tap like, comment like, Live, DMs, vanish mode, Notes, broadcast channels, collabs, tags, follow requests, remix, original audio, highlights, message requests, screenshots.
+- Snapchat: photo and video Snaps, chats, opened, screenshot, replay, streak flame, streak about to end (hourglass), Snap Map, Spotlight, stories, group stories, My AI, calls, Memories, Snapscore, Lenses, Bitmoji typing, new friends.
+- Discord: servers, DMs, mentions, @everyone, voice channel join / leave with the speaking ring, Stage, Go Live, events, friend requests, reactions, threads, forums, server boosts, Nitro gifts, Activities, Soundboard, Highlights, online, roles, calls.
+- Telegram: cloud chats, secret chats, self-destruct timers, channel posts with views, voice chats, round video messages, voice messages, polls, quizzes, Stars, gifts, stories, live stories, scheduled messages, reminders, bots, mini apps, boosts, Premium, Saved Messages, topics, stickers, reactions, live location, friends joining.
+- Messenger: chats, vanish mode, reactions, polls, plans, live location, Rooms, watch together, nicknames, themes, end-to-end encryption, screenshots, Notes, games, payments, voice clips, seen.
+- Picked from each notification's words for that app (69 more test cases, 111 in all, all passing).
+
+## 1.5.0: Live animations for everything
+- 145 new live-activity animations (175+ in all with weather and charging), each drawn in code at 60 to 120 fps.
+- Every notification gets the one that fits, from what it says and which app sent it: a scooter for food on the way, a car for your ride, a van for parcels, hearts for likes, a plane for flights, a train, a runner, a heartbeat, a cake, a doorbell….
+- Tested on 42 real-style notifications (Swiggy, Uber, Amazon, Instagram, Paytm, Zerodha, IndiGo, IRCTC, Maps, Fit, Strava, YouTube, Duolingo, ChatGPT, Ring…).
+- System events animate too: airplane mode, do not disturb, torch, hotspot, Bluetooth, location, NFC, battery saver, dark mode, USB, headphones, microphone, camera, storage, hot phone, full charge, unplug, critical battery, VPN, Wi-Fi / mobile data, time zone, clock change, app installed / updated / removed.
+- New Live Animations page (Features) plays all of them, with a switch.
+
+## 1.4.0: Animated weather and alerts
+- Animated weather: 11 conditions, day and night (22 skies): the sun turns and glows, clouds drift, rain and snow fall, lightning flashes, stars twinkle, fog drifts, wind blows.
+- Open the weather island and the whole island becomes the sky, with animated hourly icons.
+- Animated ring, vibrate and silent alerts (the bell swings, the phone shakes, the bell gets crossed out).
+- No internet and Back online animations, low battery blink, earbuds that pop in, a pulsing recording dot, a pin that drops when you arrive, a tick that draws itself.
+- 7 new charging styles (11 in all): Glass, Bubbles, Orbit, Sparkles, Petals, Heartbeat, Freeze.
+- Battery info when charging is open: temperature, voltage, health and current.
+- All drawn in code (no picture files), sharp at any size, at your screen's full 60 to 120 fps; small idle icons rest after a few seconds to save battery.
+- Settings show every animation live (Weather and System Live Alerts pages, island preview).
+
+## 1.3.0: Fluid like the Dynamic Island
+- Apple-style motion: every size change is a real spring (duration + bounce, Apple's model), lively when opening, calm when closing.
+- Runs at your screen's full speed: 60, 90 or 120 fps, and asks for the top refresh rate while the island moves.
+- Content morphs through a blur; new content pops in part by part on small springs.
+- Press the island and it squishes; a new arrival gives it a jelly bump; a blocked call shakes it.
+- Two things at once: the second island splits off as a liquid drop with a gooey bridge, and merges back the same way.
+- Every notification animates in, system and silent ones too; each kind has its own flourish (messages wiggle, silent mode shakes, charging flashes, earbuds hop).
+- Chats (Instagram, WhatsApp, Telegram, Messages…) show the person's picture with the app's small badge.
+- No double pop-ups: link once, choose apps (or all), and Android's own pop-up turns off for them; only the island shows them. Reset brings everything back.
+- The link also lets the OTP island read codes on Android 15 and newer.
+- Search box in every app list.
+
+## 1.2.1: Bug fixes and smoother island
+- Swiping sideways now goes through every item on the island (before, it only switched between the first two).
+- A second OTP (after "Resend code") now replaces the old code on the island (it kept showing the first one).
+- An open notification no longer closes by itself while you read or reply when the app updates it.
+- Notifications no longer get stuck on the island when it hides while open (screen off, full-screen apps).
+- No more vibration every second while the internet-speed island shows.
+- Tapping the small second island brings exactly that item to the big island.
+- Taps answer instantly when double tap is off (no ~300 ms wait).
+- Missed / ended call shows the right caller (it could show the previous one).
+- Download complete also for downloads with quiet notifications; no progress ring stuck at 99%.
+- Calendar shows "Now" for the first 10 minutes only, not the whole meeting.
+- Edge lighting: one glow for a burst of notifications instead of stacked full-screen windows.
+- Night-time app updates: one "5 apps updated" instead of one pop-up per app.
+- Settings work at once: step goal, steps in the idle island, calendar, water reminder, screenshot preview.
+- Smoother and lighter: slider changes redraw once, the island no longer creates new graphics every frame, small animations run at 30 fps.
+- Restoring a settings backup can no longer crash the app; backups hold your settings only.
+- Your call block list works even with the call island turned off.
+- Downloads close their files when the connection breaks.
+
+## 1.2.0: Codes you can copy
+- OTP codes get their own island: the code big, with **Copy** and **Open**. Tap the small island to copy, long press to open the message. Optional: copy every new code automatically.
+- Works on Android 15 and newer too: Android hides codes from apps that read notifications, so Liquid Notch reads the code from the notification popup instead (only for codes; nothing is saved or sent).
+- Much better code finding: Google "G-123456", "123-456", "123 456", letter codes like A7K9P2, Hindi / Spanish and more; ignores amounts, card and account numbers, order numbers, PIN codes of addresses, phone numbers, years and promo codes.
+- Copied codes are marked private, so Android's clipboard preview does not show them.
+- On the lock screen a code shows as "Code received · unlock to see", and the real code comes back as soon as you unlock (before, private notifications stayed hidden after unlocking).
+- Smart buttons in the big notification view: **Call** for phone numbers, **Open link** for links, **Copy text**.
+- Downloads and uploads end with "Download complete ✓" / "Upload complete ✓" instead of a progress ring stuck at 99%.
+- Chat apps that refresh their notification ("3 new messages") no longer pop the island up again for the same notification.
+
+## 1.1.0: Smart Island
+- Music: tap the island for the big player: large album cover, song name in bigger text, artist and album.
+- Long press opens the app behind the island for everything: the music app, the chat, the caller, the app that is downloading. With nothing showing it opens Quick Controls.
+- 28 new island features (Features › Smart Island), each with its own switch:
+  1. Download animation (bobbing arrow, %, ring, time left) for Chrome, Play Store, Drive, WhatsApp…
+  2. Upload animation (Drive, Photos backup, WhatsApp backup, sending files)
+  3. Live internet speed (↓ / ↑) while something is busy
+  4. Net speed in the idle island
+  5. Wi-Fi ↔ mobile data switch, with the Wi-Fi name
+  6. VPN connected / disconnected
+  7. Hotspot on / off
+  8. Bluetooth on / off
+  9. Location on / off
+  10. Battery saver on / off
+  11. Dark / light mode switched
+  12. USB connected / removed
+  13. Storage almost full
+  14. Phone is hot (temperature you choose)
+  15. Charging speed (Fast charging, mA)
+  16. Unplug summary (+23% in 40 min)
+  17. OTP code catcher with a Copy button
+  18. Payments: +₹500 received in green, −₹250 paid in red
+  19. Screenshot preview, tap to open
+  20. Apps installed / updated / removed, with the icon
+  21. Next calendar event countdown
+  22. Tomorrow's alarm when you unlock in the evening
+  23. Next alarm in the idle island
+  24. Unread count in the idle island
+  25. Timer in Quick Controls (+1 min, Stop)
+  26. Focus timer with an automatic break
+  27. Goal and wicket alerts from the scores you follow
+  28. Daily step goal reached
+  29. Water reminder
+- Signs with the same key as Liquid Dark (KEYSTORE_BASE64 / KEYSTORE_PASSWORD); the workflow reads the key name from the keystore.
+
+## 1.0.0
+- First release of Liquid Notch: a free, open source island for Android with every feature unlocked.
+- Notifications with reply and buttons, music player with blurred album art and wave, calls (answer, decline, speaker, mute, after-call messages, reminders, blocking), charging animations, Bluetooth battery, weather, live football / cricket / basketball / baseball / hockey scores, delivery and ride tracking, navigation, timers and alarms, recording indicator, live alerts, unlock animation, flashy border, Quick Controls and notch volume.
+- Clear island: a fully transparent notch (only the content and an optional glass rim), plus an Opacity slider for every background.
+- Dual notch with fluid bounce, auto hide with mini notch, colour per app, Material You accent.
+- Camera ring: battery ring and notification light around the camera while the island is hidden.
+- Double tap gesture, rain alerts, internet lost / back alerts, Search in Quick Controls.
+- Settings app in Liquid Dark's liquid glass: glass cards, liquid toggles, glass tab bar with the magnifying lens, a live island preview.

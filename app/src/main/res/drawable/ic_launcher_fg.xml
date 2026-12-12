@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Liquid Notch default icon: a glossy island pill with a camera dot. Replaced by your own picture when you upload one to app-logo-pic/. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M34,44 L74,44 A10,10 0 0 1 74,64 L34,64 A10,10 0 0 1 34,44 Z">
+        <aapt:attr xmlns:aapt="http://schemas.android.com/aapt" name="android:fillColor">
+            <gradient android:type="linear" android:startX="24" android:startY="44" android:endX="84" android:endY="64">
+                <item android:offset="0" android:color="#FF5AC8FA" />
+                <item android:offset="0.5" android:color="#FFAF52DE" />
+                <item android:offset="1" android:color="#FFFF9F0A" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:fillColor="#FF000000" android:pathData="M36,47 L72,47 A7,7 0 0 1 72,61 L36,61 A7,7 0 0 1 36,47 Z" />
+    <path android:fillColor="#FF1C1C2E" android:pathData="M67,54 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
+    <path android:fillColor="#FF5AC8FA" android:pathData="M67,54 m-1.4,0 a1.4,1.4 0 1,0 2.8,0 a1.4,1.4 0 1,0 -2.8,0" />
+</vector>
