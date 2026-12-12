@@ -2,6 +2,8 @@
 
 ## 8.0: Only when it happens, always moving, and setup that shows you every tap
 
+- **License: now MIT** (was GPL-3.0). Use, change, share and even sell it, just keep the copyright notice.
+
 - **New setup step: Allow background activity and Allow auto launch** (like Liquid Dark): Liquid Notch opens your phone's own Battery usage page (OnePlus, OPPO, Realme: Power consumption controls) directly, with pictures of both switches and your GIF from the new background-activity-gif-pic folder.
 
 - **Accessibility setup can go back:** the last card has Back to step 2 (switch greyed out?) and Back to step 1, like Liquid Dark.

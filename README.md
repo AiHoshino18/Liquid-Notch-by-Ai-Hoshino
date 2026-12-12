@@ -6,7 +6,7 @@
 
 **A free Dynamic Island for Android. I made it. Quietly. By myself, in the dark, where nobody was watching.** It isn't perfect, and I'll tell you where, because telling you the truth is something I've never been good at, so consider this practice. (Lying is kind of my job. Not in this file, though.)
 
-*GPL-3.0 license · No accounts, no ads, no tracking ♡*
+*MIT license · No accounts, no ads, no tracking ♡*
 
 **What it is, in plain words:** Liquid Notch is a **Dynamic Island inspired** island for Android, drawn in a dark **Liquid Glass UI**. It sits around your punch-hole or notch camera and grows, squishes and splits with Apple-style springs at your screen's full speed (60 to 120 frames a second). Tap it for the big view, long press it to open the app behind it, swipe it away. Everything you see in it moves, in bright colours that blend smoothly, and every animation is picked by **what really happened**: a scooter when your food is on the way, a plane for your flight, a story ring for an Instagram story, a flame for a Snapchat streak.
 
@@ -44,7 +44,7 @@ The project also has a one-page website ([`docs/index.html`](docs/index.html)), 
 | | |
 |---|---|
 | **What it is** | A Dynamic Island for Android: an island around the front camera for notifications, music, calls, timers and live events |
-| **Price** | Free. Open source under the GPL-3.0 license. No ads, no in-app purchases, every feature unlocked |
+| **Price** | Free. Open source under the MIT license. No ads, no in-app purchases, every feature unlocked |
 | **Account** | None. No sign-in, no tracking |
 | **Android version** | Android 8.0 (API 26) and newer |
 | **Live animations** | 282, all drawn in code and always moving: 145 for everyday events, 104 for social apps, 33 for weather, sound mode, Wi-Fi, earbuds and battery |
@@ -69,7 +69,7 @@ The project also has a one-page website ([`docs/index.html`](docs/index.html)), 
 | Upload progress shown by the animation itself | ✅ | Rare | Progress bar |
 | Only pops up for real news (no repeats, your own replies stay quiet) | ✅ | Varies | ✅ |
 | Turns off the double system pop-up | ✅ | Some | — |
-| Open source | ✅ GPL-3.0 | Rare | — |
+| Open source | ✅ MIT | Rare | — |
 
 ## Questions people search for
 
@@ -79,7 +79,7 @@ Yes. Liquid Notch is a free, open source Dynamic Island for Android. It draws an
 
 ### Is there a free Dynamic Island app for Android with no ads?
 
-Yes. Liquid Notch has no ads, no in-app purchases and no account, and every feature is unlocked. The whole code is in this repository under the GPL-3.0 license.
+Yes. Liquid Notch has no ads, no in-app purchases and no account, and every feature is unlocked. The whole code is in this repository under the MIT license.
 
 ### Does it show Live Activities like the iPhone?
 
@@ -153,7 +153,7 @@ It works with the apps you already use. Install it, follow the cards (Accessibil
 - **Nothing sits still.** 282 animations, each one alive, in colours that melt into each other. An Instagram story fills its own ring while it uploads, instead of some grey bar.
 - **Your notifications stay with you.** No accounts, no ads, no analytics. What arrives on your phone stays on your phone, and I don't want it. Really. (I know what it's like to be watched all the time.)
 - **One pop-up, not two.** Link once, and the system pop-up steps aside for the apps you pick, so only the island speaks.
-- **Free for everyone.** GPL-3.0. Use it, study it, change it, share it, and keep the credit. (The credit part is the only thing I ask. I'm a little vain, I admit it. I want to be remembered. Idols do.)
+- **Free for everyone.** MIT. Use it, study it, change it, share it, and keep the credit. (The credit part is the only thing I ask. I'm a little vain, I admit it. I want to be remembered. Idols do.)
 
 ## What it does
 
@@ -200,7 +200,7 @@ Liquid Notch is a personal project that I look after in my own time and share wi
 
 ## License
 
-Released under the [GNU General Public License v3.0](LICENSE). Copyright (c) 2026 Ai Hoshino. You may use, study, change and share the software, as long as what you share stays under the same license, with its source code and this copyright notice.
+Released under the [MIT License](LICENSE). Copyright (c) 2026 Ai Hoshino. You may use, copy, change, merge, publish, share and even sell the software, as long as this copyright notice and the license text stay with it.
 
 ## Credits
 
