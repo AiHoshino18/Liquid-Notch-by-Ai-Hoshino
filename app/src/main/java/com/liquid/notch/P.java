@@ -17,14 +17,14 @@ final class P {
     static {
         // island
         d("enabled", true, "style", 0, "w", 112, "h", 32, "x", 0, "y", 0, "radius", 100, "bigRadius", 34, "autoExpand", true, "expandAmt", 40,
-          "dual", true, "bounce", true, "speed", 100, "haptic", true, "hapticStrength", 1, "hapticTaps", true, "hapticAlerts", true, "animSwap", "", "idleShow", true, "idleInfo", 0, "hideLock", false, "lockPrivacy", true,
+          "dual", true, "bounce", true, "speed", 100, "haptic", true, "hapticStrength", 1, "hapticTaps", true, "hapticAlerts", true, "animSwap", "", "learned", "[]", "teachAnim", "", "teachUntil", 0L, "idleShow", true, "idleInfo", 0, "hideLock", false, "lockPrivacy", true,
           "autoHide", false, "autoHideSec", 10, "mini", false, "miniSize", 14, "keepNotif", false, "hideFg", false, "hideFull", false, "hideLand", false,
           "hideApps", "", "showLand", true, "aWidth", 120, "gDouble", 0, "ringMode", 0, "ringWidth", 3, "ringGap", 4, "ringColor", 0);
         // look
         d("font", 0, "textColor", 0xFFFFFFFF, "textSize", 100, "bg", 1, "bgAlpha", 100, "bgColor", 0xFF000000, "bgColor2", 0xFF1C1C2E, "accent", 0xFF0A84FF,
           "autoColor", true, "glassEdge", true, "accentYou", false, "plain", false);
         // notifications
-        d("notif", true, "notifSec", 5, "notifExpand", false, "notifBlock", "", "notifOngoing", true, "notifSilent", true, "notifDedupe", true, "notifDnd", true);
+        d("notif", true, "notifSec", 5, "animSec", 9, "notifExpand", false, "notifBlock", "", "notifOngoing", true, "notifSilent", true, "notifDedupe", true, "notifDnd", true);
         // music
         d("music", true, "musicVolPress", false, "musicArtBg", true, "musicOnlyAudio", false, "musicBlock", "", "wave", 0, "waveColor", 0, "musicWave", true, "musicPausedMin", 5);
         // calls
@@ -70,6 +70,8 @@ final class P {
     static boolean b(String k) { Object d = DEF.get(k), v = raw(k); return v instanceof Boolean ? (Boolean) v : v instanceof String ? "true".equals(v) : v instanceof Number ? ((Number) v).intValue() != 0 : d instanceof Boolean && (Boolean) d; }
     static int i(String k) { Object d = DEF.get(k), v = raw(k); if (v instanceof Number) return ((Number) v).intValue(); if (v instanceof String) try { return Integer.parseInt(((String) v).trim()); } catch (Exception ignored) { } return d instanceof Integer ? (Integer) d : d instanceof Long ? (int) (long) (Long) d : 0; }
     static long l(String k) { Object d = DEF.get(k), v = raw(k); if (v instanceof Number) return ((Number) v).longValue(); if (v instanceof String) try { return Long.parseLong(((String) v).trim()); } catch (Exception ignored) { } return d instanceof Long ? (Long) d : d instanceof Integer ? (Integer) d : 0L; }
+    /** tests only: there are no saved settings off the phone, so set a default */
+    static void testSet(String k, Object v) { DEF.put(k, v); }
     static String s(String k) { Object d = DEF.get(k), v = raw(k); return v instanceof String ? (String) v : v != null && !(v instanceof java.util.Set) ? String.valueOf(v) : d instanceof String ? (String) d : ""; }
     private static Object raw(String k) { try { return sp.getAll().get(k); } catch (Throwable e) { return null; } }
     static Object def(String k) { return DEF.get(k); }

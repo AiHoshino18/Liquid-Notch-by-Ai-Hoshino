@@ -92,6 +92,10 @@ final class Cards {
     }
     static Lively lively(Context c, String glyph, int sizeDp, int color) {
         int what, kind = 0;
+        if (glyph != null && glyph.startsWith("wx:")) {   // Playground: a weather sky ("wx:kind:night")
+            try { String[] p = glyph.split(":"); Lively v = new Lively(c, Lively.WEATHER, Integer.parseInt(p[1])); v.night = p.length > 2 && "1".equals(p[2]); v.calmAfter = 9000;
+                v.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(sizeDp * 1.15f), Ui.dp(sizeDp * 1.15f))); return v; } catch (Throwable e) { return null; }
+        }
         glyph = swap(moving(glyph, null));
         if (glyph == null) return null;   // you turned this animation off: the plain icon shows
         switch (glyph) {
@@ -251,7 +255,7 @@ final class Cards {
                 break; }
             case Live.CHARGE: {
                 card.prefW = Math.min(maxW, wide);
-                if (P.i("chargeStyle") >= 4) { Lively lc = new Lively(c, Lively.CHARGE, P.i("chargeStyle")); lc.level = l.progress / 100f; lc.color = l.color != 0 ? l.color : Ui.GREEN; lc.calmAfter = 20000; card.addView(lc, new LinearLayout.LayoutParams(Ui.dp(icon + 2), Ui.dp(icon + 2))); }
+                if ((l.style >= 0 ? l.style : P.i("chargeStyle")) >= 4) { Lively lc = new Lively(c, Lively.CHARGE, (l.style >= 0 ? l.style : P.i("chargeStyle"))); lc.level = l.progress / 100f; lc.color = l.color != 0 ? l.color : Ui.GREEN; lc.calmAfter = 20000; card.addView(lc, new LinearLayout.LayoutParams(Ui.dp(icon + 2), Ui.dp(icon + 2))); }
                 else if (!l.anim.isEmpty() && P.b("liveAnims") && lively(c, l.anim, 8, 0) != null) { Lively ca = lively(c, l.anim, icon, l.color); ca.calmAfter = 20000; card.addView(ca); }   // wireless pad / fast charger
                 else card.addView(loop(glyph(c, Glyph.BOLT, l.color != 0 ? l.color : Ui.GREEN, icon), 1));
                 card.addView(new View(c), Ui.lpw(1));
@@ -363,9 +367,9 @@ final class Cards {
             case Live.CHARGE: {
                 LinearLayout r = Ui.row(c);
                 FrameLayoutBox box = new FrameLayoutBox(c);
-                final Anim.Charge ch = P.i("chargeStyle") < 4 ? new Anim.Charge(c, P.i("chargeStyle"), l.progress, l.color != 0 ? l.color : Ui.GREEN) : null;
-                final Lively lch = ch == null ? new Lively(c, Lively.CHARGE, P.i("chargeStyle")) : null;
-                if (ch != null) { ch.set(l.progress, l.playing); box.addView(ch, Ui.flp(Ui.dp(64), Ui.dp(64), Gravity.CENTER)); if (P.i("chargeStyle") == 3 || P.i("chargeStyle") == 0) box.addView(glyph(c, Glyph.BOLT, 0xFFFFFFFF, 22), Ui.flp(Ui.dp(22), Ui.dp(22), Gravity.CENTER)); }
+                final Anim.Charge ch = (l.style >= 0 ? l.style : P.i("chargeStyle")) < 4 ? new Anim.Charge(c, (l.style >= 0 ? l.style : P.i("chargeStyle")), l.progress, l.color != 0 ? l.color : Ui.GREEN) : null;
+                final Lively lch = ch == null ? new Lively(c, Lively.CHARGE, (l.style >= 0 ? l.style : P.i("chargeStyle"))) : null;
+                if (ch != null) { ch.set(l.progress, l.playing); box.addView(ch, Ui.flp(Ui.dp(64), Ui.dp(64), Gravity.CENTER)); if ((l.style >= 0 ? l.style : P.i("chargeStyle")) == 3 || (l.style >= 0 ? l.style : P.i("chargeStyle")) == 0) box.addView(glyph(c, Glyph.BOLT, 0xFFFFFFFF, 22), Ui.flp(Ui.dp(22), Ui.dp(22), Gravity.CENTER)); }
                 else { lch.level = l.progress / 100f; lch.color = l.color != 0 ? l.color : Ui.GREEN; box.addView(lch, Ui.flp(Ui.dp(64), Ui.dp(64), Gravity.CENTER)); }
                 r.addView(box, new LinearLayout.LayoutParams(Ui.dp(64), Ui.dp(64)));
                 LinearLayout col = Ui.col(c); col.setPadding(Ui.dp(14), 0, 0, 0);
@@ -406,7 +410,7 @@ final class Cards {
         LinearLayout h = Ui.row(c);
         if (l.icon != null && l.type != Live.MUSIC) h.addView(img(c, l.icon, 18, l.type == Live.CALL));
         TextView app = Ui.one(t(c, l.sub.isEmpty() ? " " : l.sub, 12, true, 0.65f)); app.setPadding(Ui.dp(l.icon != null ? 7 : 0), 0, 0, 0); h.addView(app, Ui.lpw(1));
-        if (!l.anim.isEmpty() && P.b("liveAnims") && l.type != Live.PROGRESS && l.type != Live.NAV) { Lively an = lively(c, l.anim, 22, 0); if (an != null) { an.calmAfter = 0; h.addView(an, Ui.margins(new LinearLayout.LayoutParams(Ui.dp(26), Ui.dp(26)), 0, 0, 6, 0)); } }
+        if (!l.anim.isEmpty() && P.b("liveAnims") && l.type != Live.PROGRESS && l.type != Live.NAV) { Lively an = lively(c, l.anim, 22, 0); if (an != null) { an.calmAfter = 0; an.setOnClickListener(v -> a.act(l, "changeAnim", null)); h.addView(an, Ui.margins(new LinearLayout.LayoutParams(Ui.dp(26), Ui.dp(26)), 0, 0, 6, 0)); } }
         if (l.posted > 0 && l.type == Live.NOTIF) h.addView(t(c, DateUtils.getRelativeTimeSpanString(l.posted, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE), 11, false, 0.5f));
         View open = btn(c, Glyph.OPEN, 0x22FFFFFF, fg(), 28, v -> a.act(l, "open", null)); h.addView(open, Ui.margins(new LinearLayout.LayoutParams(Ui.dp(28), Ui.dp(28)), 8, 0, 0, 0));
         card.addView(h); card.addView(Ui.gap(c, 10));
@@ -417,7 +421,7 @@ final class Cards {
         final ProgressBar[] pbRef = {null};
         LinearLayout body = Ui.row(c); body.setGravity(Gravity.TOP);
         if (l.art instanceof Bitmap && l.type == Live.NOTIF) { /* big picture shown below */ }
-        else if (l.type == Live.NAV || l.type == Live.PROGRESS) { Lively pa = progressAnim(c, l, 40); if (pa != null) { pa.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(46), Ui.dp(46))); body.addView(pa); } else if (l.icon != null) body.addView(img(c, l.icon, 40, false)); }
+        else if (l.type == Live.NAV || l.type == Live.PROGRESS) { Lively pa = progressAnim(c, l, 40); if (pa != null) { pa.setOnClickListener(v -> a.act(l, "changeAnim", null)); pa.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(46), Ui.dp(46))); body.addView(pa); } else if (l.icon != null) body.addView(img(c, l.icon, 40, false)); }
         LinearLayout col = Ui.col(c); col.setPadding(body.getChildCount() > 0 ? Ui.dp(12) : 0, 0, 0, 0);
         final TextView ttl = t(c, l.title, 16, true, 1); col.addView(ttl);
         final boolean live = l.type == Live.PROGRESS || l.type == Live.NAV;

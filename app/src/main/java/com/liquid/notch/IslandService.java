@@ -128,7 +128,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         if (e == null || e.getPackageName() == null) return;
         String p = e.getPackageName().toString();
         if (e.getEventType() == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) { try { a11yNotification(e, p); } catch (Throwable ignored) { } return; }
-        if (e.getEventType() == AccessibilityEvent.TYPE_VIEW_CLICKED) { if (Feeds.WATCH_TAPS.matcher(p).find()) try { tapped(e, p); } catch (Throwable ignored) { } return; }
+        if (e.getEventType() == AccessibilityEvent.TYPE_VIEW_CLICKED) { if (Feeds.WATCH_TAPS.matcher(p).find() || !p.equals(getPackageName()) && (!Feeds.teaching().isEmpty() || Feeds.tapRules(p))) try { tapped(e, p); } catch (Throwable ignored) { } return; }
         if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
         if (p.equals(getPackageName()) || p.equals("com.android.systemui") || isKeyboard(p)) return;
         if (!p.equals(fgPkg)) { fgPkg = p; render(); }
@@ -264,6 +264,16 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
     static void demo(final String what) {
         H.post(() -> {
             if (I == null) return; long now = System.currentTimeMillis(); Live l;
+            if (what.startsWith("chg:")) {   // Playground: a charging style, on the charging island
+                String[] p = what.substring(4).split("\\|", 2); l = I.chargeLive().copy("demo"); try { l.style = Integer.parseInt(p[0]); } catch (Throwable e) { l.style = 0; } l.playing = true;
+                l.posted = now; l.until = now + 1000L * Math.max(8, P.i("animSec")); I.engine.remove("demo"); I.put(l, true); return;
+            }
+            if (what.startsWith("anim:")) {   // Playground: the animation you tapped, in the island
+                String[] p = what.substring(5).split("\\|", 2); String a = p[0], name = p.length > 1 ? p[1] : a;
+                if (a.startsWith("lv:")) { l = new Live("demo", Live.ALERT); l.glyph = a; l.title = name; }
+                else { l = new Live("demo", Live.NOTIF); l.anim = a; l.title = name; l.text = "Playground"; l.sub = "Liquid Notch"; l.pkg = I.getPackageName(); l.color = Ui.accent(); }
+                l.posted = now; l.until = now + 1000L * Math.max(8, P.i("animSec")); I.engine.remove("demo"); I.put(l, true); return;
+            }
             switch (what) {
                 case "notif": l = new Live("demo", Live.NOTIF); l.title = "Liquid Notch"; l.text = "This is how your notifications look. Tap to open, swipe to dismiss."; l.sub = "Liquid Notch"; l.icon = I.getApplicationInfo().loadIcon(I.getPackageManager()); l.color = Ui.PURPLE; break;
                 case "music": l = new Live("demo", Live.MUSIC); l.title = "Music Title"; l.text = "Artist"; l.playing = true; l.max = 200000; l.progress = 60000; l.chronoBase = SystemClock.elapsedRealtime(); l.color = Ui.CYAN; l.icon = I.getApplicationInfo().loadIcon(I.getPackageManager()); break;
@@ -284,6 +294,15 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         });
     }
 
+    /** a pop-up that shows a moving animation (a notification's, an alert's, an upload's): it gets the full animSec */
+    static boolean animated(Live l) {
+        if (!P.b("liveAnims")) return false;
+        if (l.type == Live.ALERT) return true;
+        if (l.type != Live.NOTIF && l.type != Live.PROGRESS) return false;
+        String a = !l.anim.isEmpty() ? l.anim : l.glyph;
+        return a != null && !a.isEmpty() && !"off".equals(a) && (a.startsWith("lv:") || a.startsWith("wx:") || Lively.id(a) >= 0);
+    }
+
     // ======================= the island =======================
     private void put(Live l, boolean alert) {
         if (l.type == Live.NOTIF && P.b("hideFg") && l.pkg.equals(fgPkg)) return;
@@ -292,6 +311,10 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
             l.title = l.sub.isEmpty() ? "New notification" : l.sub; l.text = l.isCode() ? "Code received · unlock to see" : "Unlock to see"; l.art = null; l.extra = "";
         }
         if (expanded && l.key.equals(expKey) && l.until > 0) { l.until = 0; expPassing = true; }   // you are reading / replying: an update does not close it
+        if (l.until > 0 && animated(l)) {   // every animation plays out: at least animSec (8–10 s by default) from when it popped up
+            Live old = engine.get(l.key); long want = alert || old == null || old.until <= 0 ? System.currentTimeMillis() + 1000L * Math.max(8, P.i("animSec")) : old.until;
+            l.until = Math.max(l.until, want);
+        }
         boolean changed = engine.put(l);
         if (!changed) return;
         if (l.until > 0 || l.type == Live.CALL || l.type == Live.ALARM || (l.type == Live.MUSIC && l.playing) || l.type == Live.TIMER || l.type == Live.PROGRESS) { autoHidden = false; }
@@ -600,6 +623,13 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         StatusBarNotification sbn = usesLink ? fresh(sbn0) : sbn0;   // the notification as it is now (its links are alive)
         Notification n = sbn == null ? null : sbn.getNotification();
         switch (what) {
+            case "changeAnim": {   // you tapped the animation on an open card: choose another one (everywhere, or only for this app and kind of notification)
+                try {
+                    org.json.JSONObject o = new org.json.JSONObject(); o.put("anim", l.anim).put("name", l.sub).put("pkg", l.pkg).put("chan", l.chan).put("title", l.title).put("text", l.text).put("tap", Feeds.lastTap(l.pkg));
+                    Intent it = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("page", "anim").putExtra("anim", o.toString());
+                    collapse(); startActivity(it);
+                } catch (Throwable ignored) { }
+                break; }
             case "open":
                 if (l.type == Live.MUSIC) Media.open(this, l);
                 else if (l.type == Live.CALL) { try { ((TelecomManager) getSystemService(TELECOM_SERVICE)).showInCallScreen(false); } catch (Throwable e) { if (n != null) sendPI(n.contentIntent, null); } }

@@ -84,10 +84,12 @@ public class MainActivity extends Activity {
         setContentView(web);
         web.loadUrl(BASE + "ui/index.html");
         if ("update".equals(getIntent().getStringExtra("page"))) h.postDelayed(() -> checkUpdate(true), 1500);
+        pendingAnim = "anim".equals(getIntent().getStringExtra("page")) ? getIntent().getStringExtra("anim") : null;
     }
     private String insets = "{\"top\":24,\"bottom\":16}";
 
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if ("update".equals(i.getStringExtra("page"))) checkUpdate(true); }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); if ("update".equals(i.getStringExtra("page"))) checkUpdate(true); if ("anim".equals(i.getStringExtra("page")) && i.getStringExtra("anim") != null) send("changeAnim", i.getStringExtra("anim")); }
+    private String pendingAnim;
     private volatile boolean shownNow;
     @Override protected void onPause() { shownNow = false; super.onPause(); }
     @Override protected void onResume() { super.onResume(); shownNow = true;
@@ -199,6 +201,7 @@ public class MainActivity extends Activity {
         switch (a) {
             case "ready":
                 send("insets", insets);
+                if (pendingAnim != null) { final String pa = pendingAnim; pendingAnim = null; h.postDelayed(() -> send("changeAnim", pa), 400); }
                 new Thread(() -> {   // your pictures from the repo, refreshed in the background
                     for (String f : Remote.ALL) Remote.fetch(this, f);
                     long st = Remote.stamp(Remote.POPUP);
@@ -206,6 +209,12 @@ public class MainActivity extends Activity {
                 }).start();
                 if (System.currentTimeMillis() - P.l("lastUpdateCheck") > 3600000L) h.postDelayed(() -> checkUpdate(false), 3000);
                 return "";
+            case "teach":   // the next notification from another app gets this animation: go and do the task now
+                P.put("teachAnim", arg); P.put("teachUntil", System.currentTimeMillis() + 5 * 60000L); toast("Now do it: the next notification is learned");
+                h.postDelayed(() -> moveTaskToBack(true), 900); return "";
+            case "recent": return Feeds.recentJson();
+            case "recentClear": Feeds.clearRecent(); return "";
+            case "teachCancel": P.put("teachAnim", ""); P.put("teachUntil", 0L); return "";
             case "restorePopups":   // pick Liquid Notch's or Dynamic Notch's saved file (Download › dynamic_island › notif_setting_dynamic_island.json)
                 try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 13); } catch (Throwable e) { toast("No file picker on this phone"); }
                 return "";

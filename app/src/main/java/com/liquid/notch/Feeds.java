@@ -521,6 +521,70 @@ final class Feeds {
         for (int i = 0; i < MEDIA_P.length; i++) if (MEDIA_P[i].matcher(b).find()) return CHAT_MEDIA[i][1];
         return SMS_APP.matcher(p).find() ? "sms" : "message";
     }
+    // ================= what you taught it (Features › Teach an animation) comes before everything =================
+    // A rule: this app (+ this kind of notification = its channel) (+ after you tapped this button) (+ these words) → this animation.
+    private static String learnedJson = null; private static org.json.JSONArray learnedRules = new org.json.JSONArray();
+    private static org.json.JSONArray rules() {
+        String j = P.s("learned"); if (j == null) j = "[]";
+        if (!j.equals(learnedJson)) { learnedJson = j; try { learnedRules = new org.json.JSONArray(j); } catch (Throwable e) { learnedRules = new org.json.JSONArray(); } }
+        return learnedRules;
+    }
+    static void rulesForTest(String json, String tapPkg, String tap) { learnedJson = null; P.testSet("learned", json); synchronized (LAST_TAP) { LAST_TAP.clear(); if (tapPkg != null) LAST_TAP.put(tapPkg, new Object[]{tap, System.currentTimeMillis()}); } }
+    // ================= what the island showed lately (Teach › Recent): in memory only, gone after a restart =================
+    private static final java.util.LinkedList<String[]> RECENT = new java.util.LinkedList<>();
+    /** remember a notification and the animation it got, with why */
+    static void saw(String pkg, String app, String chan, String title, String text, String anim, boolean progress) {
+        if (pkg == null || (title == null || title.isEmpty()) && (text == null || text.isEmpty())) return;
+        String why = why(pkg, chan, title, text, anim), cid = chanId(chan), tl = title == null ? "" : title;
+        synchronized (RECENT) {
+            for (java.util.Iterator<String[]> it = RECENT.iterator(); it.hasNext(); ) { String[] r = it.next(); if (r[0].equals(pkg) && chanId(r[2]).equals(cid) && (r[3].equals(tl) || progress && "p".equals(r[9]))) it.remove(); }
+            RECENT.addFirst(new String[]{pkg, app == null ? pkg : app, chan == null ? "" : chan, tl, text == null ? "" : text, anim == null ? "" : anim, why, String.valueOf(System.currentTimeMillis()), lastTap(pkg), progress ? "p" : "n"});
+            while (RECENT.size() > 40) RECENT.removeLast();
+        }
+    }
+    /** why a notification got its animation: rule (you taught it), tap (the button you tapped), chan (the app's own kind of notification), words (its words and the app), none */
+    static String why(String pkg, String chan, String title, String text, String anim) {
+        if (anim == null || anim.isEmpty() || "off".equals(anim)) return "none";
+        if (!learned(pkg, chan, title, text).isEmpty()) return "rule";
+        String h = hint(pkg); if (!h.isEmpty() && h.equals(anim)) return "tap";
+        if (!byChannel(pkg, chan, title, text).isEmpty()) return "chan";
+        return "words";
+    }
+    static String recentJson() {
+        StringBuilder b = new StringBuilder("[");
+        synchronized (RECENT) { for (String[] r : RECENT) { if (b.length() > 1) b.append(','); b.append('{');
+            String[] k = {"p", "n", "c", "ti", "tx", "a", "why", "at", "t", "k"};
+            for (int i = 0; i < k.length; i++) { if (i > 0) b.append(','); b.append(Json.quote(k[i])).append(':').append(Json.quote(r[i])); }
+            b.append('}'); } }
+        return b.append(']').toString();
+    }
+    static void clearRecent() { synchronized (RECENT) { RECENT.clear(); } }
+
+    static String chanId(String chan) { if (chan == null) return ""; int i = chan.indexOf('|'); return i < 0 ? chan : chan.substring(0, i); }
+    /** the animation you taught for this notification, "off" for none, or "" when no rule of yours fits (the most specific rule wins) */
+    static String learned(String pkg, String chan, String title, String text) {
+        org.json.JSONArray r = rules(); if (r.length() == 0 || pkg == null) return "";
+        String t = ((title == null ? "" : title) + " " + (text == null ? "" : text)).toLowerCase(Locale.US), tap = lastTap(pkg), cid = chanId(chan);
+        String best = ""; int bestScore = -1;
+        for (int i = 0; i < r.length(); i++) {
+            org.json.JSONObject o = r.optJSONObject(i); if (o == null || !pkg.equals(o.optString("p"))) continue;
+            int score = 0; String c = o.optString("c"), tp = o.optString("t"); org.json.JSONArray w = o.optJSONArray("w");
+            if (!c.isEmpty()) { if (!c.equals(cid)) continue; score += 2; }
+            if (!tp.isEmpty()) { if (!tap.contains(tp.toLowerCase(Locale.US))) continue; score += 3; }
+            boolean ok = true; if (w != null) for (int k = 0; k < w.length(); k++) { String word = w.optString(k).toLowerCase(Locale.US); if (!word.isEmpty() && !t.contains(word)) { ok = false; break; } score++; }
+            if (!ok) continue;
+            if (score > bestScore) { bestScore = score; best = o.optString("a"); }
+        }
+        return best;
+    }
+    private static final java.util.Map<String, Object[]> LAST_TAP = new java.util.HashMap<>();
+    /** the last button you tapped in this app (its words), in the last 10 minutes */
+    static String lastTap(String pkg) { synchronized (LAST_TAP) { Object[] h = LAST_TAP.get(pkg); return h == null || System.currentTimeMillis() - (Long) h[1] > 10 * 60000L ? "" : (String) h[0]; } }
+    /** teaching: the animation the next notification from another app gets, "" when not teaching */
+    static String teaching() { return P.l("teachUntil") > System.currentTimeMillis() ? P.s("teachAnim") : ""; }
+    /** an app you taught a "after you tap …" rule for: its taps are noticed too */
+    static boolean tapRules(String pkg) { org.json.JSONArray r = rules(); for (int i = 0; i < r.length(); i++) { org.json.JSONObject o = r.optJSONObject(i); if (o != null && pkg.equals(o.optString("p")) && !o.optString("t").isEmpty()) return true; } return false; }
+
     // ================= the notification's own channel decides first =================
     // Apps sort their notifications into channels ("Posting…", "Uploads and downloads", "Incoming calls", "Downloads"…). The channel says
     // what really happened; the words can mislead ("7 min left" in a Chrome download, a friend's name in a title). Ids and names below come from
@@ -647,6 +711,7 @@ final class Feeds {
     static void clicked(String pkg, String label, String screen) {
         String l = label == null ? "" : label.toLowerCase(Locale.US).trim(), sc = screen == null ? "" : screen.toLowerCase(Locale.US);
         if (l.isEmpty()) return;
+        synchronized (LAST_TAP) { LAST_TAP.put(pkg, new Object[]{l.length() > 60 ? l.substring(0, 60) : l, System.currentTimeMillis()}); }
         String a = "";
         if (pkg.equals("com.instagram.android")) {
             if (l.contains("close friends")) a = "ig_close_friends";
@@ -679,6 +744,7 @@ final class Feeds {
     static String progressAnim(String pkg, String title, String text) { return progressAnim(pkg, "", title, text); }
     static String progressAnim(String pkg, String chan, String title, String text) {
         String p = pkg == null ? "" : pkg.toLowerCase(Locale.US), t = ((title == null ? "" : title) + " " + (text == null ? "" : text)).toLowerCase(Locale.US);
+        String m = learned(pkg, chan, title, text); if (!m.isEmpty()) return m;
         if (p.contains("instagram.android")) return igPost(t);
         String h = hint(p); if (!h.isEmpty()) return h;
         String c = byChannel(pkg, chan, title, text); if (!c.isEmpty()) return c;
@@ -700,6 +766,7 @@ final class Feeds {
     static String anim(String pkg, String category, String title, String text, String chatBody, String sender, String conv) { return anim(pkg, "", category, title, text, chatBody, sender, conv); }
     /** the channel decides first (what kind of notification it is), then chats by their content, then the app's own features, the words, the app */
     static String anim(String pkg, String chan, String category, String title, String text, String chatBody, String sender, String conv) {
+        String m = learned(pkg, chan, title, chatBody != null ? chatBody : text); if (!m.isEmpty()) return m;
         String c = byChannel(pkg, chan, title, text); if (!c.isEmpty()) return c;
         return chatBody != null ? chatAnim(pkg, category, chatBody, sender, conv) : anim(pkg, category, title, text);
     }

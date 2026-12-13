@@ -131,6 +131,8 @@ public class NotifService extends NotificationListenerService {
         if (title.isEmpty() && !text.isEmpty()) title = label(pkg);
         String chan = "";   // the notification's own channel ("Posting…", "Downloads", "Incoming calls"): what kind of notification it is
         if (Build.VERSION.SDK_INT >= 26) { CharSequence cname = null; try { Ranking r = new Ranking(); if (getCurrentRanking().getRanking(s.getKey(), r) && r.getChannel() != null) cname = r.getChannel().getName(); } catch (Throwable ignored) { } chan = Feeds.chan(n.getChannelId(), cname); }
+        String teach = fresh ? Feeds.teaching() : "";
+        if (!teach.isEmpty() && !pkg.equals("android") && !pkg.equals("com.android.systemui") && !(title.isEmpty() && text.isEmpty())) learn(pkg, chan, title, text, teach);
         if (Feeds.WEATHER_APP.matcher(pkg).find() || pkg.equals("com.google.android.googlequicksearchbox") && chan.matches("^7[12]\\|.*")) {   // your phone's own weather app: its notification is the weather
             Feeds.Weather w = Feeds.weatherFromText(title, text); if (w != null) IslandService.phoneWeather(w, pkg);
         }
@@ -163,13 +165,13 @@ public class NotifService extends NotificationListenerService {
         boolean transferChan = chan.matches("(?s).*(download|upload|posting|sending|backup|sync|transfer).*");
         if ((ongoing || transferChan && !lc.matches("(?s).*\\b(complete|completed|done|finished|failed|saved|posted|shared|uploaded|downloaded)\\b.*")) && (max > 0 || indet || progressStyle || delivery)) {
             if (P.b("track") && (delivery || progressStyle || P.b("downloads"))) {
-                Live l = base("p:" + s.getKey(), Live.PROGRESS, s, title, text); l.max = max; l.progress = indet ? -1 : prog; if (max <= 0) { l.max = 0; l.progress = -1; }
+                Live l = base("p:" + s.getKey(), Live.PROGRESS, s, title, text); l.chan = chan; l.max = max; l.progress = indet ? -1 : prog; if (max <= 0) { l.max = 0; l.progress = -1; }
                 if (P.b("fTransfer") && !delivery) l.extra = Feeds.direction(lc);
                 l.anim = Feeds.progressAnim(pkg, chan, title, text);
                 Live before0 = wasProgress.get(s.getKey());   // what it is stays for the whole upload / download: no switching between kinds (no flicker)
-                if (before0 != null && !Feeds.GENERIC.contains(before0.anim) && (Feeds.GENERIC.contains(l.anim) || !"ig_post".equals(before0.anim))) l.anim = before0.anim;   // only a plain "post" may still turn out to be a story or close friends   // the story / reel / Snap / file that is moving, its own colours fill in as it goes
+                if (before0 != null && Feeds.learned(pkg, chan, title, text).isEmpty() && !Feeds.GENERIC.contains(before0.anim) && (Feeds.GENERIC.contains(l.anim) || !"ig_post".equals(before0.anim))) l.anim = before0.anim;   // only a plain "post" may still turn out to be a story or close friends   // the story / reel / Snap / file that is moving, its own colours fill in as it goes
                 l.sub = eta(s.getKey(), l.progress, l.max); if (l.sub.isEmpty()) l.sub = label(l.pkg);
-                wasProgress.put(s.getKey(), l); post(l);
+                wasProgress.put(s.getKey(), l); Feeds.saw(pkg, label(pkg), chan, title, text, l.anim, true); post(l);
             }
             return;
         }
@@ -211,10 +213,11 @@ public class NotifService extends NotificationListenerService {
         alerted.add(s.getKey()); if (alerted.size() > 300) alerted.clear();
         if (title.isEmpty() && text.isEmpty()) return;
 
-        Live l = base("n:" + s.getKey(), Live.NOTIF, s, title, text);
+        Live l = base("n:" + s.getKey(), Live.NOTIF, s, title, text); l.chan = chan;
         Object pic = x.getParcelable(Notification.EXTRA_PICTURE); if (pic instanceof Bitmap) l.art = pic;
         boolean convo = body != null && (msgs != null && msgs.length > 0 || Notification.CATEGORY_MESSAGE.equals(n.category));
         l.anim = Feeds.anim(pkg, chan, n.category, title, text, convo ? body : null, who, conv);   // the live-activity animation for what happened (a story reply, a delivery, a voice message); a friend's own words never pick it
+        if (!quiet) Feeds.saw(pkg, label(pkg), chan, title, text, l.anim, false);
         boolean chat = Notification.CATEGORY_MESSAGE.equals(n.category) || (msgs != null && msgs.length > 0) || tpl.contains("Messaging") || CHAT_APPS.contains(pkg);
         if (chat) { l.glyph = "chat"; try { if (n.getLargeIcon() != null) l.badge = appIcon(pkg); } catch (Throwable ignored) { } }
         else if (Notification.CATEGORY_EMAIL.equals(n.category)) l.glyph = "mail";
@@ -278,6 +281,21 @@ public class NotifService extends NotificationListenerService {
         return Color.HSVToColor(hsv);
     }
 
+    /** Teach an animation: this notification (its app, its kind = channel, the button you just tapped there) gets the animation you chose. The rule is kept; you can make it stricter or delete it in Features › Teach an animation. */
+    void learn(String pkg, String chan, String title, String text, String anim) {
+        try {
+            org.json.JSONArray r; try { r = new org.json.JSONArray(P.s("learned")); } catch (Throwable e) { r = new org.json.JSONArray(); }
+            String cid = Feeds.chanId(chan), tap = Feeds.lastTap(pkg); org.json.JSONArray keep = new org.json.JSONArray();   // taught the same thing again: the new one replaces it
+            for (int i = 0; i < r.length(); i++) { org.json.JSONObject x = r.optJSONObject(i); if (x != null && pkg.equals(x.optString("p")) && cid.equals(x.optString("c")) && (Feeds.hint(pkg).isEmpty() ? "" : tap).equals(x.optString("t")) && (x.optJSONArray("w") == null || x.optJSONArray("w").length() == 0)) continue; if (x != null) keep.put(x); }
+            r = keep;
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("p", pkg).put("n", label(pkg)).put("c", Feeds.chanId(chan)).put("cn", chan.contains("|") ? chan.substring(chan.indexOf('|') + 1) : "").put("t", Feeds.hint(pkg).isEmpty() ? "" : tap).put("t0", tap).put("w", new org.json.JSONArray()).put("a", anim)
+             .put("ex", (title + " · " + text).length() > 140 ? (title + " · " + text).substring(0, 140) : title + " · " + text).put("at", System.currentTimeMillis());
+            r.put(o); P.put("learned", r.toString()); P.put("teachAnim", ""); P.put("teachUntil", 0L);
+            Live ok = new Live("taught", Live.NOTIF); ok.pkg = pkg; ok.title = "Learned ✓"; ok.text = label(pkg) + ": " + (title.isEmpty() ? text : title); ok.anim = anim; ok.color = Ui.GREEN; ok.until = System.currentTimeMillis() + 4500;
+            IslandService.notify(ok);
+        } catch (Throwable ignored) { }
+    }
     /** another notification of the same group is showing (then this summary only repeats them) */
     private boolean hasChildren(StatusBarNotification sum) {
         String g = sum.getNotification().getGroup(); if (g == null) return false;
