@@ -226,7 +226,8 @@ public class MainActivity extends Activity {
                         if (wp.isEmpty()) for (String c : new String[]{"com.coloros.weather2", "com.oplus.weather", "com.oplus.weather2", "net.oneplus.weather", "com.miui.weather2", "com.sec.android.daemonapp", "com.vivo.weather", "com.huawei.android.totemweather", "com.hihonor.android.totemweather", "com.motorola.timeweatherwidget", "com.asus.weathertime", "com.google.android.apps.weather"})
                             try { getPackageManager().getPackageInfo(c, 0); wp = c; break; } catch (Throwable ignored) { }
                         if (wp.isEmpty()) { toast("No weather app found: the island uses the internet"); break; }
-                        try { open(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, wp)); } catch (Throwable e) { open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + wp))); }
+                        Intent li = getPackageManager().getLaunchIntentForPackage(wp);   // open the weather app itself: the island reads its screen
+                        if (li != null) open(li); else try { open(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, wp)); } catch (Throwable e) { open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + wp))); }
                         break; }
                     case "accessibility": open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); break;
                     case "listener":

@@ -132,7 +132,17 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
         if (p.equals(getPackageName()) || p.equals("com.android.systemui") || isKeyboard(p)) return;
         if (!p.equals(fgPkg)) { fgPkg = p; render(); }
+        if (Feeds.WEATHER_APP.matcher(p).find() && P.b("weather") && P.i("weatherSrc") != 2) { H.removeCallbacks(readWeatherApp); H.postDelayed(readWeatherApp, 1200); H.postDelayed(readWeatherApp, 3000); }
+        screenApps(p);
     }
+    /** your weather app is open: its own screen says the weather (temperature, sky, today's high / low, the next hours). Only that app, only while it is open. */
+    private final Runnable readWeatherApp = () -> {
+        try {
+            if (fgPkg == null || !Feeds.WEATHER_APP.matcher(fgPkg).find()) return;
+            StringBuilder sb = new StringBuilder(); collectText(getRootInActiveWindow(), sb, new int[]{0});
+            Feeds.Weather w = Feeds.weatherFromScreen(sb.toString()); if (w != null) phoneWeather(w, fgPkg);
+        } catch (Throwable ignored) { }
+    };
     /** the button you tapped (its words only) and, for a last "Share", the screen's headings: so your upload shows as what it is (close friends, story, reel) */
     private void tapped(AccessibilityEvent e, String p) {
         StringBuilder lb = new StringBuilder(); for (CharSequence cs : e.getText()) if (cs != null) lb.append(cs).append(' ');
@@ -140,13 +150,24 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         android.view.accessibility.AccessibilityNodeInfo src = e.getSource();
         if (lb.toString().trim().isEmpty() && src != null) { if (src.getText() != null) lb.append(src.getText()); if (src.getContentDescription() != null) lb.append(' ').append(src.getContentDescription()); for (int i = 0; i < src.getChildCount() && i < 6; i++) { android.view.accessibility.AccessibilityNodeInfo ch = src.getChild(i); if (ch != null && ch.getText() != null) lb.append(' ').append(ch.getText()); } }
         String label = lb.toString().trim(), screen = "";
-        if (Feeds.needsScreen(p, label)) { StringBuilder sb = new StringBuilder(); collectText(getRootInActiveWindow(), sb, new int[]{0}); screen = sb.toString(); }
+        if (Feeds.needsScreen(p, label)) { StringBuilder sb = new StringBuilder(); android.view.accessibility.AccessibilityNodeInfo root = getRootInActiveWindow(); collectText(root, sb, new int[]{0}); collectTicked(root, sb, new int[]{0}); screen = sb.toString(); }
         Feeds.clicked(p, label, screen);
     }
     private static void collectText(android.view.accessibility.AccessibilityNodeInfo n, StringBuilder sb, int[] count) {
         if (n == null || count[0]++ > 400 || sb.length() > 4000) return;
         if (n.getText() != null) sb.append(n.getText()).append(' '); else if (n.getContentDescription() != null) sb.append(n.getContentDescription()).append(' ');
         for (int i = 0; i < n.getChildCount(); i++) collectText(n.getChild(i), sb, count);
+    }
+    /** rows that are ticked / selected on the screen ("✓ Close Friends"): which audience a Share goes to */
+    private static void collectTicked(android.view.accessibility.AccessibilityNodeInfo n, StringBuilder sb, int[] count) {
+        if (n == null || count[0]++ > 400 || sb.length() > 6000) return;
+        if (n.isCheckable() && n.isChecked() || n.isSelected()) {
+            StringBuilder row = new StringBuilder(); android.view.accessibility.AccessibilityNodeInfo par = n.getParent();
+            collectText(n, row, new int[]{350});
+            if (par != null) for (int i = 0; i < par.getChildCount() && i < 8; i++) { android.view.accessibility.AccessibilityNodeInfo ch = par.getChild(i); if (ch != null && ch.getText() != null) row.append(ch.getText()).append(' '); else if (ch != null && ch.getContentDescription() != null) row.append(ch.getContentDescription()).append(' '); }
+            sb.append(" ✓").append(row);
+        }
+        for (int i = 0; i < n.getChildCount(); i++) collectTicked(n.getChild(i), sb, count);
     }
     private boolean isKeyboard(String p) { String ime = Settings.Secure.getString(getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD); return ime != null && ime.startsWith(p + "/"); }
 
@@ -294,6 +315,28 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         });
     }
 
+    /** torrents move on by themselves (their notification does not): every 2 s their % and time left are worked out again */
+    private static final Runnable torrentRun = new Runnable() { public void run() {
+        if (I == null) return; boolean any = false;
+        for (Live o : new ArrayList<>(I.engine.ordered())) if (o.torrent && o.type == Live.PROGRESS) { Live c = o.copy(); Feeds.torrentFill(c, o.title); I.put(c, false); any = true; }
+        if (any) H.postDelayed(this, 2000);
+    } };
+    static void torrentTick() { H.removeCallbacks(torrentRun); H.postDelayed(torrentRun, 2000); }
+    /** a torrent app is open: read its % and time left from the screen, every 3 s while it stays open */
+    private String screenPkg = "";
+    private final Runnable readScreenApp = new Runnable() { public void run() {
+        try {
+            if (fgPkg == null || !fgPkg.equals(screenPkg)) return;
+            StringBuilder sb = new StringBuilder(); collectText(getRootInActiveWindow(), sb, new int[]{0});
+            Feeds.Torrent t = Feeds.torrentFromScreen(sb.toString()); if (t != null) { Feeds.torrentSeen(fgPkg, t); torrentRun.run(); }
+            H.postDelayed(this, 3000);
+        } catch (Throwable ignored) { }
+    } };
+    private void screenApps(String p) {
+        if (p.equals(screenPkg)) return;
+        screenPkg = Feeds.TORRENT.matcher(p).find() && P.b("downloads") ? p : ""; H.removeCallbacks(readScreenApp);
+        if (!screenPkg.isEmpty()) H.postDelayed(readScreenApp, 1200);
+    }
     /** a pop-up that shows a moving animation (a notification's, an alert's, an upload's): it gets the full animSec */
     static boolean animated(Live l) {
         if (!P.b("liveAnims")) return false;
@@ -338,7 +381,9 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
     private List<Live> visible() {
         List<Live> out = new ArrayList<>();
         boolean fgHide = P.b("hideFg");
+        boolean blank = engine.blank();
         for (Live l : engine.ordered()) {
+            if (blank && l.type > Live.QUICK && !Engine.popup(l)) continue;   // the blank page: only calls, open panels and passing pop-ups
             if (fgHide && (l.type == Live.NOTIF || l.type == Live.MUSIC) && l.pkg.equals(fgPkg)) continue;
             out.add(l);
         }
@@ -386,7 +431,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         boolean idle = inactive(top);   // nothing happening: idle, weather, or music on pause
         if (idle && autoHidden) { hideIsland(); hideBubble(); if (P.b("mini")) showMini(); else hideMini(); return; }
         hideMini();
-        if (top == null) top = idleLive();
+        if (top == null) top = engine.blank() ? new Live("idle", Live.IDLE) : idleLive();
         if (top == null || hiddenNow(top)) { hideIsland(); hideBubble(); return; }
         ensureIsland();
 
@@ -570,10 +615,11 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
     @Override public void swipe(int dir) {
         Live l = current();
         if ((dir == IslandView.LEFT || dir == IslandView.RIGHT) && P.i("gSwipeSide") == 1) {   // left / right: the next live activity (it stays until you swipe again)
+            boolean wasBlank = engine.blank();
             Live nx = engine.cycle(dir == IslandView.LEFT ? 1 : -1);
-            if (nx == null || l == null || nx.key.equals(l.key)) { if (island != null) island.shake(); Haptic.buzz(this, Haptic.NO); return; }
+            if (nx == null || (l == null && !wasBlank) || (l != null && !wasBlank && nx.key.equals(l.key))) { if (island != null) island.shake(); Haptic.buzz(this, Haptic.NO); return; }
             Haptic.buzz(this, Haptic.SWIPE); if (island != null) island.slide = dir == IslandView.LEFT ? 1 : -1;
-            if (expanded) { if (expandable(nx)) { expKey = nx.key; expPassing = nx.until > 0; } else collapse(); }
+            if (expanded) { if (nx != Engine.BLANK_LIVE && expandable(nx)) { expKey = nx.key; expPassing = nx.until > 0; } else collapse(); }
             forceRebuild = true; render(); return;
         }
         if (dir == IslandView.UP && P.i("gSwipeUp") == 1) { if (expanded) collapse(); else if (l != null && l.until > 0) { engine.remove(l.key); render(); } return; }
@@ -669,7 +715,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
                 long cur = Cards.musicPos(l), to = Media.control(this, l, what, arg);
                 Haptic.buzz(this, Haptic.TICK);
                 if (to >= 0) { l.progress = (int) to; l.chronoBase = SystemClock.elapsedRealtime(); }
-                else if ("play".equals(what) || "pause".equals(what)) { l.progress = (int) cur; l.chronoBase = SystemClock.elapsedRealtime(); l.playing = "play".equals(what); }
+                else if ("play".equals(what) || "pause".equals(what)) { l.progress = (int) cur; l.chronoBase = SystemClock.elapsedRealtime(); l.playing = "play".equals(what); if (l.playing && l.speed <= 0) l.speed = 1f; }
                 if (island != null && island.card != null && island.card.bind != null && island.card.key.equals(l.key)) island.card.bind.bind(l);
                 break; }
             case "answer": callAnswer(); break;
@@ -828,9 +874,9 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         try {   // internet lost / back
             android.net.ConnectivityManager cmg = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
             netCb = new android.net.ConnectivityManager.NetworkCallback() {
-                @Override public void onAvailable(android.net.Network n) { H.post(() -> { H.removeCallbacks(netLost); H.removeCallbacks(noInternet); if (netDown) { netDown = false; backOnline(); } }); }
+                @Override public void onAvailable(android.net.Network n) { H.post(() -> { H.removeCallbacks(netLost); H.removeCallbacks(noInternet); if (netDown) { netDown = false; forceRebuild = true; backOnline(); } }); }
                 @Override public void onLost(android.net.Network n) { H.post(() -> { H.removeCallbacks(netLost); H.removeCallbacks(noInternet); H.postDelayed(netLost, 4000); }); }
-                @Override public void onCapabilitiesChanged(android.net.Network n, android.net.NetworkCapabilities nc) { H.post(() -> netChanged(nc)); }
+                @Override public void onCapabilitiesChanged(android.net.Network n, android.net.NetworkCapabilities nc) { H.post(() -> { netChanged(nc); if (nc != null && nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)) wifiSeen(n); }); }
             };
             cmg.registerDefaultNetworkCallback(netCb, H);
         } catch (Throwable ignored) { }
@@ -844,13 +890,15 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         }
         return false;
     }
+    /** no internet now: downloads and uploads show grey (not moving) */
+    static boolean offline() { return I != null && I.netDown; }
     private android.net.ConnectivityManager.NetworkCallback netCb; private boolean netDown, netDownShown; private long airAt, backAt;
     private final Runnable netLost = () -> {
         try { android.net.ConnectivityManager cmg = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE); if (cmg.getActiveNetwork() != null) return; } catch (Throwable ignored) { }
-        netDown = true; lostNow("No internet");
+        netDown = true; forceRebuild = true; lostNow("No internet");
     };
     /** connected, but the network has had no working internet for 10 seconds (Android checks it) */
-    private final Runnable noInternet = () -> { if (!netDown) { netDown = true; lostNow(this.lastTransport.equals("wifi") ? "Wi-Fi has no internet" : "No internet"); } };
+    private final Runnable noInternet = () -> { if (!netDown) { netDown = true; forceRebuild = true; lostNow(this.lastTransport.equals("wifi") ? "Wi-Fi has no internet" : "No internet"); } };
     private void lostNow(String what) {
         netDownShown = false;
         if (!screenOn || SystemClock.uptimeMillis() - airAt < 15000 || airplane()) return;   // nobody looking, or airplane mode already said it
@@ -1157,6 +1205,26 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         if (!granted(Manifest.permission.ACCESS_COARSE_LOCATION) && !granted("android.permission.ACCESS_FINE_LOCATION")) return "";
         try { String s = ((WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE)).getConnectionInfo().getSSID(); if (s == null || s.contains("unknown")) return ""; return s.replace("\"", ""); } catch (Throwable e) { return ""; }
     }
+    /** which Wi-Fi you are on: its name (when Android lets us see it) and its band. A different one = you switched (another network, or 2.4 ↔ 5 GHz). */
+    private String wifiKey = "", wifiSaidKey = ""; private android.net.Network wifiNet;
+    @SuppressWarnings("deprecation") private void wifiSeen(android.net.Network n) {
+        String band = ""; try { int f = ((WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE)).getConnectionInfo().getFrequency(); band = f >= 5925 ? "6 GHz" : f >= 4900 ? "5 GHz" : f >= 2400 ? "2.4 GHz" : ""; } catch (Throwable ignored) { }
+        String name = wifiName(), key = (name.isEmpty() ? "net" + (n == null ? "" : n.toString()) : name) + "|" + band;
+        boolean other = wifiNet != null && n != null && !n.equals(wifiNet); wifiNet = n;
+        if (key.equals(wifiKey) && !other) return;
+        String before = wifiKey; wifiKey = key;
+        if (before.isEmpty() || !"wifi".equals(saidTransport)) { wifiSaidKey = key; return; }   // the first Wi-Fi, or coming from mobile data: "Now on Wi-Fi" says it
+        H.removeCallbacks(wifiSwitched); H.postDelayed(wifiSwitched, 2500);   // let it settle (a roam between two access points of one network can flap)
+    }
+    private final Runnable wifiSwitched = () -> {
+        if (wifiKey.equals(wifiSaidKey) || !P.b("fNet") || !"wifi".equals(this.lastTransport)) return;
+        String[] was = wifiSaidKey.split("\\|", -1), now = wifiKey.split("\\|", -1); wifiSaidKey = wifiKey;
+        String name = now[0].startsWith("net") ? "" : now[0], band = now.length > 1 ? now[1] : "", oldBand = was.length > 1 ? was[1] : "";
+        boolean sameName = !name.isEmpty() && name.equals(was[0]);
+        String title = sameName && !band.equals(oldBand) ? "Wi-Fi · " + oldBand + " → " + band + (name.isEmpty() ? "" : " · " + name)
+                : "Switched Wi-Fi" + (name.isEmpty() ? "" : " · " + name) + (band.isEmpty() ? "" : " · " + band);
+        alert("wifiswitch", title, "wifi_switch", Ui.BLUE);
+    };
     /** Wi-Fi ↔ mobile data, VPN on / off */
     private String lastTransport = "", saidTransport = ""; private boolean lastVpn, saidVpn, transportKnown, validated = true;
     void netChanged(android.net.NetworkCapabilities nc) {
@@ -1170,7 +1238,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         H.removeCallbacks(netSettled); H.postDelayed(netSettled, 2500);   // Wi-Fi ↔ mobile data can flap for a second while you walk out of range
         // connected but no internet (Android's own check fails) for 10 s; back when it passes
         if (first) { if (!ok) H.postDelayed(noInternet, 10000); return; }
-        if (ok && !validated) { H.removeCallbacks(noInternet); if (netDown) { netDown = false; backOnline(); } }
+        if (ok && !validated) { H.removeCallbacks(noInternet); if (netDown) { netDown = false; forceRebuild = true; backOnline(); } }
         else if (!ok && validated) { H.removeCallbacks(noInternet); H.postDelayed(noInternet, 10000); }
         validated = ok;
     }
@@ -1633,7 +1701,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
             if (w == null) return; w.place = place; w.fetched = System.currentTimeMillis();
             H.post(() -> {
                 if (P.i("weatherSrc") != 2 && weather != null && System.currentTimeMillis() - appWeatherAt < 2 * 3600000L) { weather.hours.clear(); weather.hours.addAll(w.hours); weather.hourTemp.clear(); weather.hourTemp.addAll(w.hourTemp); weather.hourCode.clear(); weather.hourCode.addAll(w.hourCode); weather.wind = w.wind; if (weather.humidity == 0) weather.humidity = w.humidity; }
-                else weather = w;
+                else { weatherChanged(weather, w); weather = w; }
                 postWeather(); rainCheck(weather);
             });
         });
@@ -1645,7 +1713,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         for (int i = 0; i < Math.min(2, w.hours.size()); i++) if (isRain(w.hourCode.get(i))) {
             String key = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(new Date()) + w.hours.get(i);
             if (key.equals(P.s("rainSaid"))) return; P.put("rainSaid", key);
-            alert("rain", Feeds.sky(w.hourCode.get(i)) + " at " + w.hours.get(i), "lv:umbrella", Ui.BLUE); return;
+            alert("rain", Feeds.sky(w.hourCode.get(i)) + " at " + Feeds.hourLabel(w.hours.get(i)), "lv:umbrella", Ui.BLUE); return;
         }
     }
     private static boolean isRain(int c) { return c >= 51 && c <= 67 || c >= 80 && c <= 82 || c >= 95; }
@@ -1656,12 +1724,24 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         H.post(() -> {
             if (I == null || !P.b("weather") || P.i("weatherSrc") == 2) return;
             Feeds.Weather old = I.weather;
-            if (old != null) { w.hours.addAll(old.hours); w.hourTemp.addAll(old.hourTemp); w.hourCode.addAll(old.hourCode); if (Double.isNaN(w.hi)) { w.hi = old.hi; w.lo = old.lo; } if (w.place.isEmpty()) w.place = old.place; if (w.humidity == 0) w.humidity = old.humidity; w.wind = old.wind; }
+            if (old != null) { if (w.hours.isEmpty()) { w.hours.addAll(old.hours); w.hourTemp.addAll(old.hourTemp); w.hourCode.addAll(old.hourCode); } if (Double.isNaN(w.hi)) { w.hi = old.hi; w.lo = old.lo; } if (w.place.isEmpty()) w.place = old.place; if (w.humidity == 0) w.humidity = old.humidity; w.wind = old.wind; }
             if (Double.isNaN(w.hi)) { w.hi = w.temp; w.lo = w.temp; }
             if (w.place.isEmpty()) w.place = "Weather app";
+            w.fromApp = true; I.weatherChanged(old, w);
             I.weather = w; I.appWeatherAt = System.currentTimeMillis(); P.put("weatherAppPkg", pkg);
             I.postWeather();
         });
+    }
+    private static final String[] SKIES = {"Clear", "Mostly clear", "Partly cloudy", "Cloudy", "Foggy", "Light rain", "Heavy rain", "Rain and snow", "Snow", "Thunderstorm", "Windy"};
+    private long weatherSaidAt;
+    /** the weather changed (clear → rain, cloudy → clear…): it pops up once, with its sky moving. Not more than every 20 minutes. */
+    void weatherChanged(Feeds.Weather old, Feeds.Weather now) {
+        if (old == null || now == null || !P.b("weather") || !P.b("weatherPop")) return;
+        int a = Lively.kindOf(old.code, (float) old.wind), b = Lively.kindOf(now.code, (float) now.wind);
+        boolean big = Math.abs(Math.round(now.temp) - Math.round(old.temp)) >= 4;
+        if (a == b && !big || System.currentTimeMillis() - weatherSaidAt < 20 * 60000L) return;
+        weatherSaidAt = System.currentTimeMillis();
+        alert("weatherchange", (a != b ? "Now " + SKIES[b].toLowerCase(java.util.Locale.US) : "Now") + " · " + Math.round(now.temp) + "°", "wx:" + b + ":" + (now.day ? 0 : 1), Ui.CYAN);
     }
     private void postWeather() {
         if (weather == null || !P.b("weather")) return;

@@ -35,7 +35,7 @@ final class P {
         // bluetooth
         d("bt", true, "btSec", 5);
         // weather
-        d("weather", false, "weatherSrc", 0, "weatherAppPkg", "", "weatherCity", "", "weatherLat", "", "weatherLon", "", "weatherPlace", "", "weatherF", false, "weatherTheme", true, "weatherIdle", true, "weatherGps", false, "rainAlert", true);
+        d("weather", false, "weatherSrc", 0, "clock24", 0, "swipeBlank", true, "weatherPop", true, "weatherAppPkg", "", "weatherCity", "", "weatherLat", "", "weatherLon", "", "weatherPlace", "", "weatherF", false, "weatherTheme", true, "weatherIdle", true, "weatherGps", false, "rainAlert", true);
         // sports
         d("soccer", false, "cricket", false, "nba", false, "mlb", false, "nhl", false, "soccerLeagues", "eng.1,uefa.champions",
           "favTeams", "", "sportSmall", true, "sportRotate", 6);

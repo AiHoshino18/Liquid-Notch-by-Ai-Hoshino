@@ -1,8 +1,8 @@
-# Liquid Notch ★ — Dynamic Island for Android, with 345 live animations and a Liquid Glass UI
+# Liquid Notch ★ — Dynamic Island for Android, with 348 live animations and a Liquid Glass UI
 
 **Liquid Notch is a free, open source Dynamic Island for Android.** It puts an iPhone style island around your front camera, and your notifications, music, calls, timers, charging, downloads and one-time codes come alive inside it, each with its own moving animation. Instagram stories, Snapchat streaks, Discord voice channels, Telegram secret chats and Messenger reactions each get their own. No ads, no account, no tracking, no paid unlocks.
 
-<p align="center"><img src="docs/social-preview.png" width="100%" alt="Liquid Notch: Dynamic Island for Android with 345 live animations, music, calls, timers, charging and OTP copy, plus WhatsApp, Instagram, Snapchat, Discord, Telegram and Messenger features. Free, open source, no ads"></p>
+<p align="center"><img src="docs/social-preview.png" width="100%" alt="Liquid Notch: Dynamic Island for Android with 348 live animations, music, calls, timers, charging and OTP copy, plus WhatsApp, Instagram, Snapchat, Discord, Telegram and Messenger features. Free, open source, no ads"></p>
 
 **A free Dynamic Island for Android. I made it. Quietly. By myself, in the dark, where nobody was watching.** It isn't perfect, and I'll tell you where, because telling you the truth is something I've never been good at, so consider this practice. (Lying is kind of my job. Not in this file, though.)
 
@@ -34,10 +34,10 @@ Keywords in plain words: Dynamic Island, Dynamic Island for Android, Live Activi
 ## The Liquid Notch website
 
 <p align="center">
-  <img src="docs/screenshots/website-phone.png" width="30%" alt="Liquid Notch website on a phone: a free Dynamic Island for Android with 345 live animations, free APK download">
+  <img src="docs/screenshots/website-phone.png" width="30%" alt="Liquid Notch website on a phone: a free Dynamic Island for Android with 348 live animations, free APK download">
 </p>
 
-The project also has a one-page website ([`docs/index.html`](docs/index.html)), published to GitHub Pages by the build workflow every time the project changes. It says the same thing in plain words: **Liquid Notch is a free, open source Dynamic Island for Android** with 345 live animations, a Liquid Glass UI, and features for WhatsApp, Instagram, Snapchat, Discord, Telegram and Messenger. No ads, no account.
+The project also has a one-page website ([`docs/index.html`](docs/index.html)), published to GitHub Pages by the build workflow every time the project changes. It says the same thing in plain words: **Liquid Notch is a free, open source Dynamic Island for Android** with 348 live animations, a Liquid Glass UI, and features for WhatsApp, Instagram, Snapchat, Discord, Telegram and Messenger. No ads, no account.
 
 ## Liquid Notch at a glance
 
@@ -47,7 +47,7 @@ The project also has a one-page website ([`docs/index.html`](docs/index.html)), 
 | **Price** | Free. Open source under the MIT license. No ads, no in-app purchases, every feature unlocked |
 | **Account** | None. No sign-in, no tracking |
 | **Android version** | Android 8.0 (API 26) and newer |
-| **Live animations** | 345: 312 drawn in code and always moving (148 for everyday events including downloads, uploads and a song found by Shazam or Now Playing, 133 for social apps: WhatsApp, Instagram, Snapchat, Discord, Telegram, Messenger, 27 for Google apps: Drive, Photos, Files, Gmail, Meet, Calendar, Tasks, Keep, Maps, Play Store, Gemini, Google Pay, YouTube, Phone, and 4 for Emochi and Janitor), plus 33 for weather, sound mode, Wi-Fi, earbuds and battery |
+| **Live animations** | 348: 315 drawn in code and always moving (148 for everyday events including downloads, uploads and a song found by Shazam or Now Playing, 133 for social apps: WhatsApp, Instagram, Snapchat, Discord, Telegram, Messenger, 27 for Google apps: Drive, Photos, Files, Gmail, Meet, Calendar, Tasks, Keep, Maps, Play Store, Gemini, Google Pay, YouTube, Phone, 4 for Emochi and Janitor, and 3 more: switching Wi-Fi, Chrome incognito tabs and Brave private tabs), plus 33 for weather, sound mode, Wi-Fi, earbuds and battery |
 | **Social apps** | Instagram (stories, close friends, reels, Live, Notes, vanish mode…), Snapchat (Snaps, streaks, streak ending, Snap Map, Spotlight…), Discord (servers, @everyone, voice channels, Stage, Go Live, boosts…), Telegram (secret chats, voice chats, round videos, polls, Stars, gifts…), Messenger (reactions, polls, plans, live location, watch together…), WhatsApp (voice notes, photos, polls, reactions, status, calls, channels, communities, view once, blue ticks…) |
 | **Music** | Album art, live wave, big player with play / pause, previous / next, a playing line and volume |
 | **Calls** | Phone, WhatsApp, Telegram and more: answer, decline, speaker, mute; after the call: missed, declined or the real talk time, quick text, call back, reminders, call blocking |
@@ -64,7 +64,7 @@ The project also has a one-page website ([`docs/index.html`](docs/index.html)), 
 | | **Liquid Notch** | **Many island apps** | **Android's own notifications** |
 |---|---|---|---|
 | Free, every feature | ✅ | Often ads or paid unlocks | ✅ |
-| Animation for each kind of event | ✅ 345 | A few | ❌ |
+| Animation for each kind of event | ✅ 348 | A few | ❌ |
 | Story, streak, server and voice animations for social apps | ✅ | Rare | ❌ |
 | Upload progress shown by the animation itself | ✅ | Rare | Progress bar |
 | Only pops up for real news (no repeats, your own replies stay quiet) | ✅ | Varies | ✅ |
@@ -150,7 +150,7 @@ It works with the apps you already use. Install it, follow the cards (Accessibil
 ## Why you'll like it
 
 - **It only moves when something really happened.** A new message, a real story, a call that actually came in. Not when an app re-posts the same thing, not your own reply, not a message you already read. (I know what it's like when people pretend things happened. I'd never do that to you.)
-- **Nothing sits still.** 345 animations, each one alive, in colours that melt into each other. An Instagram story fills its own ring while it uploads, instead of some grey bar.
+- **Nothing sits still.** 348 animations, each one alive, in colours that melt into each other. An Instagram story fills its own ring while it uploads, instead of some grey bar.
 - **Your notifications stay with you.** No accounts, no ads, no analytics. What arrives on your phone stays on your phone, and I don't want it. Really. (I know what it's like to be watched all the time.)
 - **One pop-up, not two.** Link once, and the system pop-up steps aside for the apps you pick, so only the island speaks.
 - **Free for everyone.** MIT. Use it, study it, change it, share it, and keep the credit. (The credit part is the only thing I ask. I'm a little vain, I admit it. I want to be remembered. Idols do.)
@@ -160,9 +160,12 @@ It works with the apps you already use. Install it, follow the cards (Accessibil
 - **Notifications:** pop in with a spring, open, reply in place, use the app's own buttons, swipe away. Private on the lock screen, blocked apps, colour per app. Only real news pops up: not when an app re-posts the same thing, adds your own reply or brings back a message you already saw. Do Not Disturb is respected.
 - **Music:** big player with album cover, song, artist and album, blurred background, wave (bars, line, dots), a playing line, long-press volume. Every button works with every music app (play / pause, previous / next, ±10 s, and the progress line: tap anywhere and the song goes there). The wave bars can be turned off.
 - **Calls:** incoming and ongoing calls, answer, decline, speaker, mute, end; after a call: missed, declined, no answer or the real talk time from the call log, quick text, call back, reminders.
+- **Weather:** from your phone's own weather app (read from its screen while it is open) or the internet, hours in 12-hour time, a pop-up when the weather changes, and one switch to turn it all off.
+- **Swipe between live activities,** and past the last one to a blank island that stays blank.
+- **Switching Wi-Fi** (another network, or 2.4 ↔ 5 GHz) and **private tabs** (Chrome incognito, Brave private) have their own animations.
 - **Charging:** 11 charging styles, wireless and fast charging, a full-screen animation, low and critical battery the moment it drops, fully charged (also on phones that stop at 80–85%), battery info page. Charging stays until you unplug, with a liquid default animation (waves, rising bubbles, a light running round the ring).
-- **Live animations:** 345, drawn in code at full speed and always moving, in bright colours that blend smoothly. Each is picked first by the notification's own channel (what kind of notification the app says it is), then by the app and its own wording, never by a friend's words in a chat. Tap any in the gallery to pick another one for it, or turn it off. Or teach it: pick an animation, do the task once, and that notification gets it from then on; tap the animation on an open live activity to change it right there. Recent notifications show which animation each got and why, and fix it in one tap. Every animation stays at least 9 seconds so it plays out. A Playground plays any of the 345 animations (weather and charging too) in your notch for fun, and a guide shows where each one shows up, with tested examples to recreate.
-- **Uploads and downloads:** the animation itself fills with its colours like liquid. An Instagram story fills its own story ring as it posts.
+- **Live animations:** 348, drawn in code at full speed and always moving, in bright colours that blend smoothly. Each is picked first by the notification's own channel (what kind of notification the app says it is), then by the app and its own wording, never by a friend's words in a chat. Tap any in the gallery to pick another one for it, or turn it off. Or teach it: pick an animation, do the task once, and that notification gets it from then on; tap the animation on an open live activity to change it right there. Recent notifications show which animation each got and why, and fix it in one tap. Every animation stays at least 9 seconds so it plays out. A Playground plays any of the 348 animations (weather and charging too) in your notch for fun, and a guide shows where each one shows up, with tested examples to recreate.
+- **Uploads and downloads:** stay on the island until they are done, torrent apps too (BitTorrent, µTorrent…: their % and time left from the app's own screen). The animation itself fills with its colours like liquid. An Instagram story fills its own story ring as it posts.
 - **Social apps:** 133 animations for Instagram, Snapchat, Discord, Telegram, Messenger and WhatsApp.
 - **Smart Island:** OTP codes shown big with Copy, payments, timers and focus timer, calendar countdown, goals and wickets, weather, step goal, water reminder, internet speed, apps installed and updated.
 - **Phone events:** sound mode, headphones, Bluetooth, Wi-Fi ↔ mobile data, VPN, no internet and back online, airplane mode, DND, NFC, auto-rotate, camera and mic in use (never for face unlock), torch, storage, hot and cooled down.

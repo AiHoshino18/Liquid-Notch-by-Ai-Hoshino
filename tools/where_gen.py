@@ -38,7 +38,8 @@ SYSTEM = {
     'storage_full': 'Your storage is almost full.', 'hot': 'The phone gets hot.', 'cool': 'The phone has cooled down after being hot.', 'full_charge': 'The battery is full while charging (also phones that stop at 80–85%).',
     'wireless': 'You put the phone on a wireless charger.', 'fast_charge': 'You plug in a fast charger.', 'unplug': 'You unplug the charger.', 'critical_bat': 'The battery drops to critical.',
     'wifi_connect': 'Wi-Fi connects.', 'mobile_data': 'The phone switches to mobile data.', 'time_changed': 'You change the clock (a real change, not the network nudging it).',
-    'app_installed': 'An app is installed.', 'app_removed': 'An app is uninstalled.'}
+    'app_installed': 'An app is installed.', 'app_removed': 'An app is uninstalled.',
+    'wifi_switch': 'You move to another Wi-Fi network, or your Wi-Fi changes band (2.4 GHz ↔ 5 GHz ↔ 6 GHz). Seeing the network name needs location allowed for Liquid Notch.'}
 
 rows = re.findall(r'\{"((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)", "((?:[^"\\]|\\.)*)"\}', T)
 un = lambda s: s.encode().decode('unicode_escape').encode('latin-1').decode('utf-8') if '\\u' in s else s.replace('\\"', '"')

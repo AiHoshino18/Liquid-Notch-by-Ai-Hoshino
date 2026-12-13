@@ -70,7 +70,24 @@ public class FeedsTest {
         assertNull(Feeds.pic("{\"file\":\"a.gif\",\"stamp\":0}"));
     }
 
+    @Test public void swipeReachesTheBlankPageAndItStays() {
+        P.testSet("swipeBlank", true);
+        Engine e = new Engine();
+        Live m = new Live("music", Live.MUSIC); m.playing = true; m.posted = 1; e.put(m);
+        Live d = new Live("dl", Live.PROGRESS); d.posted = 2; e.put(d);
+        java.util.Set<String> seen = new java.util.HashSet<>(); seen.add(e.top().key);
+        for (int i = 0; i < 3; i++) seen.add(e.cycle(1).key);   // two live activities and the blank page, round and round
+        assertTrue(seen.contains("music") && seen.contains("dl") && seen.contains(Engine.BLANK));
+        while (!e.blank()) e.cycle(1);
+        assertTrue(e.blank());
+        Live n = new Live("timer", Live.TIMER); n.posted = 3; e.put(n);   // a new live activity does not take the blank page away
+        assertTrue(e.blank());
+        assertNotEquals(Engine.BLANK, e.cycle(1).key);   // and round again
+        assertFalse(e.blank());
+        P.testSet("swipeBlank", false);
+    }
     @Test public void engineOrderSecondAndSwipe() {
+        P.testSet("swipeBlank", false);   // these check the live activities themselves; the blank page has its own test
         Engine e = new Engine();
         Live music = new Live("music", Live.MUSIC); music.posted = 1;
         Live n = new Live("n:1", Live.NOTIF); n.posted = 2; n.until = 1000;
@@ -100,6 +117,7 @@ public class FeedsTest {
     }
 
     @Test public void chargingStaysButDoesNotPushMusicAway() {
+        P.testSet("swipeBlank", false);   // these check the live activities themselves; the blank page has its own test
         Engine e = new Engine();
         Live music = new Live("music", Live.MUSIC); music.posted = System.currentTimeMillis(); e.put(music);
         Live ch = new Live("charge", Live.CHARGE); ch.posted = System.currentTimeMillis() - 60000; e.put(ch);   // charging for a while already

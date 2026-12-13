@@ -16,7 +16,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Every one of the 312 drawn animations, checked: each is picked by the notification it belongs to, the way the phone delivers it
+ * Every one of the 315 drawn animations, checked: each is picked by the notification it belongs to, the way the phone delivers it
  * (app, channel "id|name", title, text), and the known look-alikes never steal it (a Chrome download is not a globe / time zone,
  * a close friends story upload is not a post, someone else's "uploaded a video" is not your upload).
  * Mode: n = a notification, c = a chat message (title = sender, text = message), p = an upload / download in progress,
@@ -36,7 +36,9 @@ public class AllAnimationsTest {
             {"com.zarz.mornye", "download_progress|download progress", "p", "Song.mp3", "Downloading", "download"},
             {"com.android.chrome", "webrtc_cam_and_mic|camera and microphone use", "n", "meet.google.com", "Using your camera", "cam_on"},
             {"com.android.chrome", "web:https://news.site;1|news.site", "n", "Breaking news", "Markets fall", "news"},
-            {"com.android.chrome", "incognito|incognito", "n", "Close incognito tabs", "", "globe"},
+            {"com.android.chrome", "incognito|incognito", "n", "Close incognito tabs", "", "incognito_tabs"},
+            {"com.brave.browser", "incognito|incognito", "n", "Close all private tabs", "", "private_tabs"},
+            {"com.brave.browser", "", "n", "Brave", "Close all private tabs", "private_tabs"},
             {"com.coloros.soundrecorder", "recorderservice_new_channel_id|audio recording", "n", "Recording", "00:12", "mic_on"},
             {"com.coloros.alarmclock", "default_city_init_service_channel_id|world clock", "n", "World clock", "London 08:30", "timezone"},
             {"com.android.systemui", "", "n", "Screenshot saved", "Tap to view", "screenshot"},
@@ -343,7 +345,7 @@ public class AllAnimationsTest {
     };
     /** never from a notification: the phone's own events (airplane mode, torch, battery…), shown by the island itself */
     static final String[] SYSTEM = ("airplane_on airplane_off dnd_on dnd_off torch_on torch_off hotspot bt_on bt_off location_on location_off nfc saver dark_mode light_mode rotation usb headset "
-            + "storage_full hot cool full_charge wireless fast_charge unplug critical_bat wifi_connect mobile_data time_changed app_installed app_removed").split(" ");
+            + "storage_full hot cool full_charge wireless fast_charge unplug critical_bat wifi_connect mobile_data time_changed app_installed app_removed wifi_switch").split(" ");
 
     static String run(String[] c) {
         String pkg = c[0], chan = c[1], mode = c[2], title = c[3], text = c[4];
@@ -366,7 +368,7 @@ public class AllAnimationsTest {
     @Test public void all312AreCovered() throws Exception {
         String src = new String(Files.readAllBytes(Paths.get(System.getProperty("user.dir"), "..", "tools", "lively.src")), "UTF-8");
         Set<String> names = new LinkedHashSet<>(); Matcher m = Pattern.compile("// ICONS\\d*: (.*)").matcher(src); while (m.find()) for (String n : m.group(1).trim().split("\\s+")) names.add(n);
-        assertEquals(312, names.size());
+        assertEquals(315, names.size());
         Set<String> covered = new HashSet<>(); for (String[] c : CASES) covered.add(c[5]); for (String s : SYSTEM) covered.add(s);
         List<String> missing = new ArrayList<>(); for (String n : names) if (!covered.contains(n)) missing.add(n);
         assertTrue("no test for: " + missing, missing.isEmpty());

@@ -13,7 +13,7 @@ final class Feeds {
     static final class Weather {
         double temp, feels, hi, lo, wind; int code, humidity; boolean day = true; String place = "";
         final List<String> hours = new ArrayList<>(); final List<Double> hourTemp = new ArrayList<>(); final List<Integer> hourCode = new ArrayList<>();
-        long fetched;
+        long fetched; boolean fromApp;
     }
 
     /** your phone's own weather app (ColorOS / OxygenOS / realme, Xiaomi, Samsung, vivo, Honor / Huawei, Motorola, ASUS, Pixel's "At a glance") */
@@ -36,6 +36,92 @@ final class Feeds {
         w.place = place.length() > 1 && place.length() < 32 && !place.toLowerCase(Locale.US).matches(".*(cloud|rain|sun|clear|storm|fog|haze|snow|shower|drizzle|wind|weather).*") ? place : "";
         w.fetched = System.currentTimeMillis();
         return w;
+    }
+
+    /** the weather app's own screen, read while it is open: "Sogbowli 29 ° Haze 18° / 32° Air quality … Now 29° 12:00 PM 30° 1:00 PM 31°…".
+     *  The temperature next to "Now" (or the first one that is not a high / low), the sky named near it, the high / low and the hours. null when it is not a weather screen. */
+    static Weather weatherFromScreen(String screen) {
+        if (screen == null) return null;
+        String s = screen.replace('\u00a0', ' ').replaceAll("\\s+", " ");
+        java.util.regex.Matcher now = java.util.regex.Pattern.compile("(?i)\\bnow\\b\\D{0,12}?(-?\\d{1,3}) ?°").matcher(s);
+        java.util.regex.Matcher first = java.util.regex.Pattern.compile("(?<![/\\d] ?)(-?\\d{1,3}) ?°(?! ?/)").matcher(s);
+        int at; double temp;
+        if (first.find()) { temp = Double.parseDouble(first.group(1)); at = first.end(); } else return null;
+        if (now.find()) temp = Double.parseDouble(now.group(1));
+        String near = s.substring(at, Math.min(s.length(), at + 90)).toLowerCase(Locale.US);
+        int code = -1; for (String[] k : SKY_WORDS) if (java.util.regex.Pattern.compile(k[0]).matcher(near).find()) { code = Integer.parseInt(k[1]); break; }
+        int degrees = s.split("°", -1).length - 1;
+        if (code < 0 && degrees < 3) return null;   // not the weather screen (a city list, settings…)
+        Weather w = weatherFromText(s.substring(0, Math.min(s.length(), at + 90)), "");
+        if (w == null) return null;
+        w.temp = temp; w.feels = temp; if (code >= 0) w.code = code;
+        String place = s.substring(0, first.start()).trim(); if (place.matches("[^\\d°]{2,30}")) w.place = place;
+        java.util.regex.Matcher fl = java.util.regex.Pattern.compile("(?i)feels like\\D{0,6}(-?\\d{1,3}) ?°").matcher(s); if (fl.find()) w.feels = Double.parseDouble(fl.group(1));
+        java.util.regex.Matcher hr = java.util.regex.Pattern.compile("(?i)\\b(\\d{1,2})(?::(\\d{2}))? ?(am|pm)?\\b ?(-?\\d{1,3}) ?°").matcher(s);
+        while (hr.find() && w.hours.size() < 6) {
+            if (hr.group(2) == null && hr.group(3) == null) continue;   // a plain number, not a time
+            int h = Integer.parseInt(hr.group(1)); String ap = hr.group(3) == null ? "" : hr.group(3).toLowerCase(Locale.US);
+            if (h > 23 || !ap.isEmpty() && h > 12) continue;
+            if (ap.equals("pm") && h < 12) h += 12; if (ap.equals("am") && h == 12) h = 0;
+            w.hours.add(String.format(Locale.US, "%02d:%s", h, hr.group(2) == null ? "00" : hr.group(2))); w.hourTemp.add(Double.parseDouble(hr.group(4))); w.hourCode.add(w.code);
+        }
+        return w;
+    }
+    // ================= torrent apps: their notification only says "Downloading: 1 Seeding: 0"; the % comes from their own screen =================
+    static final java.util.regex.Pattern TORRENT = java.util.regex.Pattern.compile("(?i)(torrent|bittorrent|com\\.delphicoder\\.flud|libretorrent|ttorrent|biglybt|torrdroid|vuze|frostwire)");
+    /** how many are downloading, from "Downloading: 1 Seeding: 0" / "1 downloading"; -1 when it does not say */
+    static int torrentActive(String lc) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?i)downloading\\s*:?\\s*(\\d+)|(\\d+)\\s+(?:active|downloading)").matcher(lc == null ? "" : lc);
+        if (m.find()) return Integer.parseInt(m.group(1) != null ? m.group(1) : m.group(2));
+        return lc != null && lc.matches("(?s).*\\bdownloading\\b.*") ? 1 : -1;
+    }
+    static final class Torrent { double pct = -1, done, total, rate; long eta = -1, at; }
+    private static final java.util.Map<String, Torrent> TORRENTS = new java.util.HashMap<>();
+    /** the torrent app's screen while it is open: "Infirmary 2026 1080p … 25% 268 MB/1.09 GB · 1.5 MB/s · 8m 40s". The first one in progress. */
+    static Torrent torrentFromScreen(String screen) {
+        if (screen == null) return null;
+        String s = screen.replace('\u00a0', ' ').replaceAll("\\s+", " ");
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{1,3}(?:[.,]\\d+)?) ?%").matcher(s);
+        while (m.find()) {
+            String after = s.substring(m.end(), Math.min(s.length(), m.end() + 90));
+            Torrent t = new Torrent(); t.pct = Double.parseDouble(m.group(1).replace(',', '.')); if (t.pct >= 100) continue;
+            java.util.regex.Matcher sz = java.util.regex.Pattern.compile("([\\d.]+) ?([KMGT]B) ?/ ?([\\d.]+) ?([KMGT]B)").matcher(after);
+            if (sz.find()) { t.done = bytes(sz.group(1), sz.group(2)); t.total = bytes(sz.group(3), sz.group(4)); if (t.total > 0) t.pct = Math.min(99.9, 100 * t.done / t.total); }
+            java.util.regex.Matcher rt = java.util.regex.Pattern.compile("([\\d.]+) ?([KMG]B)/s").matcher(after); if (rt.find()) t.rate = bytes(rt.group(1), rt.group(2));
+            java.util.regex.Matcher et = java.util.regex.Pattern.compile("(?<![\\d.])(\\d+) ?([dhms])\\b(?: ?(\\d+) ?([hms])\\b)?(?: ?(\\d+) ?([ms])\\b)?").matcher(after.replaceAll("[KMGT]?B/s", ""));
+            if (et.find()) { long e = 0; for (int g = 1; g <= 5; g += 2) if (et.group(g) != null) e += Long.parseLong(et.group(g)) * ("d".equals(et.group(g + 1)) ? 86400 : "h".equals(et.group(g + 1)) ? 3600 : "m".equals(et.group(g + 1)) ? 60 : 1); t.eta = e; }
+            if (t.eta < 0 && t.rate > 0 && t.total > t.done) t.eta = (long) ((t.total - t.done) / t.rate);
+            t.at = System.currentTimeMillis(); return t;
+        }
+        return null;
+    }
+    private static double bytes(String n, String u) { double v; try { v = Double.parseDouble(n); } catch (Exception e) { return 0; } return v * ("KB".equals(u) ? 1e3 : "MB".equals(u) ? 1e6 : "GB".equals(u) ? 1e9 : 1e12); }
+    static void torrentSeen(String pkg, Torrent t) { if (t != null) synchronized (TORRENTS) { TORRENTS.put(pkg, t); } }
+    static void torrentGone(String pkg) { synchronized (TORRENTS) { TORRENTS.remove(pkg); } }
+    /** {percent (-1 unknown), seconds left (-1 unknown)} now: from the last time you had the app open, moving on with the time left it said (never 100 before the app says it is done) */
+    static double[] torrentNow(String pkg, long now) {
+        Torrent t; synchronized (TORRENTS) { t = TORRENTS.get(pkg); }
+        if (t == null || now - t.at > 6 * 3600000L) return new double[]{-1, -1};
+        double el = (now - t.at) / 1000.0;
+        if (t.eta > 0) { double k = Math.min(1, el / t.eta); return new double[]{Math.min(99, t.pct + (100 - t.pct) * k), Math.max(0, t.eta - el)}; }
+        return new double[]{t.pct, -1};
+    }
+
+    /** a torrent's live activity: its % and time left, now */
+    static void torrentFill(Live l, String app) {
+        double[] t = torrentNow(l.pkg, System.currentTimeMillis()); l.torrent = true;
+        if (t[0] >= 0) { l.max = 100; l.progress = (int) Math.round(t[0]); l.sub = l.progress + "%" + (t[1] >= 0 ? " · " + leftText((long) t[1]) : ""); }
+        else { l.max = 0; l.progress = -1; l.sub = "Open " + (app == null || app.isEmpty() ? "the app" : app) + " once to see the %"; }
+    }
+    /** a transfer that is not moving: "Paused", "Waiting for network", "No internet", "Queued" */
+    static boolean stalled(String lc) { return lc != null && lc.matches("(?s).*\\b(paused|pausing|waiting for (network|wi-?fi|connection|internet)|waiting to (download|upload|retry)|no (internet|connection|network)|offline|queued|pending|retrying|stopped|interrupted)\\b.*"); }
+    static String leftText(long sec) { return sec >= 3600 ? sec / 3600 + " h " + (sec % 3600) / 60 + " min left" : sec >= 60 ? (sec + 30) / 60 + " min left" : sec + " s left"; }
+
+    /** "13:00" → "1 PM" (12-hour clock, the default) or "13:00" */
+    static String hourLabel(String hhmm) {
+        if (hhmm == null || P.i("clock24") == 1 || !hhmm.matches("\\d{1,2}:\\d{2}")) return hhmm;
+        int h = Integer.parseInt(hhmm.substring(0, hhmm.indexOf(':'))); String m = hhmm.substring(hhmm.indexOf(':') + 1);
+        return (h % 12 == 0 ? 12 : h % 12) + (m.equals("00") ? "" : ":" + m) + (h < 12 ? " AM" : " PM");
     }
 
     static String weatherUrl(double lat, double lon, boolean fahrenheit) {
@@ -595,7 +681,7 @@ final class Feeds {
             {"com\\.android\\.chrome|com\\.brave\\.browser|com\\.microsoft\\.emmx|org\\.mozilla|com\\.opera|com\\.vivaldi|com\\.duckduckgo|sbrowser|com\\.kiwibrowser", "completed_downloads|completed downloads", "download"},
             {"com\\.android\\.chrome|com\\.brave\\.browser|com\\.microsoft\\.emmx|org\\.mozilla|com\\.opera|com\\.vivaldi|com\\.duckduckgo|sbrowser|com\\.kiwibrowser", "^media\\||playing media", "video"},
             {"com\\.android\\.chrome|com\\.brave\\.browser|com\\.microsoft\\.emmx|org\\.mozilla|com\\.opera|com\\.vivaldi|com\\.duckduckgo|sbrowser|com\\.kiwibrowser", "webrtc|camera and microphone", "cam_on"},
-            {"com\\.android\\.chrome|com\\.brave\\.browser|com\\.microsoft\\.emmx|org\\.mozilla|com\\.opera|com\\.vivaldi|com\\.duckduckgo|sbrowser|com\\.kiwibrowser", "incognito|^private\\|", "globe"},
+            {"com\\.android\\.chrome|com\\.brave\\.browser|com\\.microsoft\\.emmx|org\\.mozilla|com\\.opera|com\\.vivaldi|com\\.duckduckgo|sbrowser|com\\.kiwibrowser", "incognito|^private\\|", "@private"},
             {"com\\.instagram\\.android", "ig_posting_status|^uploads\\||posting", "@igpost"},
             {"com\\.instagram\\.android", "ig_direct_requests|message requests", "ig_message_request"}, {"com\\.instagram\\.android", "ig_comment_likes|comment likes", "ig_comment_like"},
             {"com\\.instagram\\.android", "^ig_likes\\||^likes$", "ig_like_double_tap"}, {"com\\.instagram\\.android", "ig_heads_up_comments", "comment"},
@@ -686,6 +772,7 @@ final class Feeds {
             case "@gphotos": return t.matches("(?s).*\\b(complete|completed|backed up|done|safely)\\b.*") ? "gp_backup_done" : "gp_backup";
             case "@wamedia": return t.matches("(?s).*\\b(voice|audio)\\b.*|.*🎤.*") ? "wa_voice" : t.contains("status") ? "wa_status" : t.matches("(?s).*\\b(videos?|gif)\\b.*") ? "wa_video" : t.matches("(?s).*\\b(documents?|pdf|file)\\b.*") ? "wa_document" : t.contains("sticker") ? "wa_sticker" : "wa_photo";
             case "@igpost": return igPost(t);
+            case "@private": return p.contains("brave") || t.contains("private") ? "private_tabs" : "incognito_tabs";
             case "@igfirst": return t.matches("(?s).*\\bstor(y|ies)\\b.*") ? "ig_story" : t.matches("(?s).*\\breels?\\b.*") ? "ig_reel" : "ig_post";
         }
         return "";
@@ -715,6 +802,8 @@ final class Feeds {
         String a = "";
         if (pkg.equals("com.instagram.android")) {
             if (l.contains("close friends")) a = "ig_close_friends";
+            else if (l.matches("(?s).*\\b(share|post|done|send)\\b.*") && sc.matches("(?s).*✓[^✓]*close friends.*")) a = "ig_close_friends";   // the share sheet: Close Friends was ticked
+            else if (l.matches("(?s).*\\b(share|post|done|send)\\b.*") && sc.matches("(?s).*✓[^✓]*your story.*")) a = "ig_story";
             else if (l.matches("(?s).*\\b(your story|share to (your )?story|add to (your )?story)\\b.*|^story$")) a = "ig_story";
             else if (l.matches("(?s).*\\b(share|post|done)\\b.*")) {
                 a = sc.matches("(?s).*\\bclose friends\\b.*") && sc.matches("(?s).*\\baudience\\b.*") ? "ig_close_friends" : sc.matches("(?s).*\\bnew reel\\b.*|.*\\breel\\b.*") ? "ig_reel" : sc.matches("(?s).*\\bnew note\\b.*") ? "ig_note" : sc.contains("highlight") ? "ig_highlight" : sc.matches("(?s).*\\bnew post\\b.*") ? "ig_post" : "";
@@ -767,8 +856,21 @@ final class Feeds {
     /** the channel decides first (what kind of notification it is), then chats by their content, then the app's own features, the words, the app */
     static String anim(String pkg, String chan, String category, String title, String text, String chatBody, String sender, String conv) {
         String m = learned(pkg, chan, title, chatBody != null ? chatBody : text); if (!m.isEmpty()) return m;
-        String c = byChannel(pkg, chan, title, text); if (!c.isEmpty()) return c;
-        return chatBody != null ? chatAnim(pkg, category, chatBody, sender, conv) : anim(pkg, category, title, text);
+        String tt = ((title == null ? "" : title) + " " + (text == null ? "" : text)).toLowerCase(Locale.US);
+        if (tt.matches("(?s).*\\bclose (all )?(incognito|private|inprivate) (tabs?|windows?)\\b.*")) return pkg != null && pkg.contains("brave") || tt.contains("private") ? "private_tabs" : "incognito_tabs";   // the "close your private tabs" notification while they are open
+        String c = byChannel(pkg, chan, title, text);
+        if (c.isEmpty()) c = chatBody != null ? chatAnim(pkg, category, chatBody, sender, conv) : anim(pkg, category, title, text);
+        return ownShare(pkg, title, text, c);
+    }
+    /** your own story / post / reel notification ("Your story was shared", "Sharing…", "Couldn't post"): the button you tapped a moment ago in that app
+     *  (Close Friends, Your story…) says which one it really is. Someone else's story ("asha added to their story") never takes it. */
+    static String ownShare(String pkg, String title, String text, String picked) {
+        if (pkg == null || !pkg.equals("com.instagram.android") || !picked.matches("ig_(story|post|reel|carousel|close_friends)")) return picked;
+        String t = ((title == null ? "" : title) + " " + (text == null ? "" : text)).toLowerCase(Locale.US);
+        if (t.contains("close friends")) return "ig_close_friends";
+        if (t.matches("(?s).*\\b(their|his|her)\\b.*|.*\\bjust (shared|posted)\\b.*|.*\\bnew (story|post|reel) from\\b.*")) return picked;
+        if (!t.matches("(?s).*\\b(your|you|sharing|shared|posting|posted|uploading|uploaded|couldn't|could not|failed|retry|ready|done|finish\\w*)\\b.*")) return picked;
+        String h = hint(pkg); return h.isEmpty() ? picked : h;
     }
     /** email: a person's mail stays "email"; only a shop's, bank's or airline's wording changes it */
     private static final java.util.Set<String> EMAIL_OK = new java.util.HashSet<>(java.util.Arrays.asList("out_for_delivery", "delivered", "order_placed", "package", "ride", "delivery_food", "refund",

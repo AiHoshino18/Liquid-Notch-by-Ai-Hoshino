@@ -126,15 +126,24 @@ final class MusicWatch {
             if (art != lastArt) { lastArt = art; Bitmap small = Bitmap.createScaledBitmap(art, 24, 24, true); lastArtColor = NotifService.dominant(small); lastBlur = Bitmap.createScaledBitmap(art, 10, 10, true); }
             l.art = art; l.bg = lastBlur; l.color = lastArtColor;
         }
-        l.max = (int) Math.max(0, md.getLong(MediaMetadata.METADATA_KEY_DURATION));
+        long dur = md.getLong(MediaMetadata.METADATA_KEY_DURATION);
         l.playing = s == PlaybackState.STATE_PLAYING || s == PlaybackState.STATE_BUFFERING;
+        // videos in Chrome / Brave (anime and other sites): the time moves at the video's own speed (1.25×, 2×…), stands still while it loads,
+        // and a length the site got wrong (an ad's, a stream's, 0) shows no end time instead of a wrong one
+        float sp = st.getPlaybackSpeed(); if (!(sp > 0.05f && sp < 8f)) sp = 1f;
+        boolean moving = s == PlaybackState.STATE_PLAYING; l.speed = moving ? sp : 0f;
         long pos = st.getPosition();
-        if (l.playing && st.getLastPositionUpdateTime() > 0) pos += (long) ((SystemClock.elapsedRealtime() - st.getLastPositionUpdateTime()) * st.getPlaybackSpeed());
+        if (moving && st.getLastPositionUpdateTime() > 0) pos += (long) ((SystemClock.elapsedRealtime() - st.getLastPositionUpdateTime()) * sp);
+        if (dur <= 0 || dur > 24 * 3600000L || pos > dur + 3000) dur = 0;
+        if (dur > 0 && pos > dur) pos = dur;
+        l.max = (int) dur;
         l.progress = (int) Math.max(0, pos); l.chronoBase = SystemClock.elapsedRealtime();
+        IslandService.H.removeCallbacks(resync); if (moving) IslandService.H.postDelayed(resync, 10000);   // ask the player again now and then: browsers say where they are only when something changes
         if (!l.playing) l.until = System.currentTimeMillis() + 60000L * Math.max(1, P.i("musicPausedMin"));
         IslandService.postLive(l);
     }
 
+    private final Runnable resync = this::push;
     private String label(String pkg) { try { PackageManager pm = c.getPackageManager(); ApplicationInfo ai = pm.getApplicationInfo(pkg, 0); return pm.getApplicationLabel(ai).toString(); } catch (Throwable e) { return ""; } }
     private Drawable appIcon(String pkg) { try { return c.getPackageManager().getApplicationIcon(pkg); } catch (Throwable e) { return null; } }
 }

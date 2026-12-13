@@ -27,6 +27,25 @@ public class LearnedTest {
         assertEquals("off", Feeds.learned("com.whatsapp", "msg|Messages", "Mom", "call me"));
         assertEquals("", Feeds.learned("com.google.android.youtube", "x|y", "Mom", "x"));
     }
+    @Test public void closeFriendsAlsoForPlainNotifications() {
+        Feeds.rulesForTest("[]", null, null);
+        Feeds.hintForTest("com.instagram.android", "ig_close_friends");
+        assertEquals("ig_close_friends", Feeds.anim("com.instagram.android", "", null, "Instagram", "Your story was shared.", null, "", ""));
+        assertEquals("ig_close_friends", Feeds.anim("com.instagram.android", "ig_posting_status|Posting…", null, "Sharing…", "", null, "", ""));
+        assertEquals("ig_story", Feeds.anim("com.instagram.android", "", null, "Instagram", "asha added to their story", null, "", ""));
+        Feeds.hintUsed("com.instagram.android");
+        assertEquals("ig_story", Feeds.anim("com.instagram.android", "", null, "Instagram", "Your story was shared.", null, "", ""));
+    }
+    @Test public void shareSheetTickedRow() {
+        Feeds.hintUsed("com.instagram.android");
+        Feeds.clicked("com.instagram.android", "Share", "Share Your story Close Friends Send ✓Close Friends 12 people");
+        assertEquals("ig_close_friends", Feeds.hint("com.instagram.android"));
+        Feeds.clicked("com.instagram.android", "Share", "Share Your story Close Friends ✓Your story");
+        assertEquals("ig_story", Feeds.hint("com.instagram.android"));
+        Feeds.clicked("com.instagram.android", "Close Friends", "");
+        assertEquals("ig_close_friends", Feeds.hint("com.instagram.android"));
+        Feeds.hintUsed("com.instagram.android");
+    }
     @Test public void recentSaysWhy() {
         Feeds.rulesForTest(RULES, null, null); Feeds.clearRecent();
         Feeds.saw("com.android.chrome", "Chrome", "downloads|Active downloads", "Downloading file.zip", "7 min left", "download", true);
@@ -44,7 +63,7 @@ public class LearnedTest {
         String js = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(System.getProperty("user.dir"), "src", "main", "assets", "ui", "where.js")), "UTF-8");
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("// ICONS\\d*: (.*)").matcher(src); int n = 0;
         while (m.find()) for (String a : m.group(1).trim().split("\\s+")) { n++; org.junit.Assert.assertTrue("the guide has no " + a, js.contains("\"" + a + "\":{")); }
-        assertEquals(312, n);
+        assertEquals(315, n);
     }
     @Test public void learnedWinsTheWholePipeline() {
         Feeds.rulesForTest(RULES, null, null);

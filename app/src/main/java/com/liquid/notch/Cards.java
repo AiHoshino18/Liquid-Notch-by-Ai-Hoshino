@@ -150,7 +150,7 @@ final class Cards {
         String name = !l.anim.isEmpty() ? l.anim : "up".equals(l.extra) ? "sync" : "down".equals(l.extra) ? "file" : l.type == Live.PROGRESS ? "file" : "";
         if (name.isEmpty()) return null;
         Lively v = lively(c, name, sizeDp, l.color); if (v == null) return null;
-        v.calmAfter = 20000; if (l.type == Live.PROGRESS) { v.progress = prog(l); v.up = !"down".equals(l.extra); }
+        v.calmAfter = 20000; if (l.type == Live.PROGRESS) { v.progress = prog(l); v.up = !"down".equals(l.extra); v.stalled = l.stalled || IslandService.offline(); }
         return v;
     }
     static float prog(Live l) { return l.max > 0 && l.progress >= 0 ? Math.min(1f, l.progress / (float) l.max) : -1f; }
@@ -171,7 +171,7 @@ final class Cards {
         Chronometer ch = new Chronometer(c); ch.setTextSize(TypedValue.COMPLEX_UNIT_SP, ts(sp)); ch.setTextColor(fg()); ch.setTypeface(Ui.font(P.i("font"), true)); if (Ui.clear()) ch.setShadowLayer(Ui.dp(3), 0, Ui.dp(1), 0xB3000000);
         ch.setBase(l.chronoBase); if (android.os.Build.VERSION.SDK_INT >= 24) ch.setCountDown(l.countDown); ch.start(); return ch;
     }
-    static long musicPos(Live l) { long p = Math.max(0, l.progress); if (l.playing) p += SystemClock.elapsedRealtime() - l.chronoBase; return l.max > 0 ? Math.min(p, l.max) : p; }
+    static long musicPos(Live l) { long p = Math.max(0, l.progress); if (l.playing) p += (long) ((SystemClock.elapsedRealtime() - l.chronoBase) * l.speed); return l.max > 0 ? Math.min(p, l.max) : p; }
 
     // ======================= ENTRANCES =======================
     /** New content arrives in parts, one after another, each on a small spring: the icon pops, the words slide in, the end item settles.
@@ -331,7 +331,7 @@ final class Cards {
                 final Anim.Ring rg = new Anim.Ring(c, accent); rg.set(l.max > 0 && l.progress >= 0 ? (int) (100L * l.progress / l.max) : -1, "");
                 final TextView pc = t(c, l.max > 0 && l.progress >= 0 ? (100L * l.progress / l.max) + "%" : "", 11, true, 0.85f); pc.setPadding(0, 0, Ui.dp(5), 0);
                 if (l.type == Live.PROGRESS) { card.addView(pc); if (pa == null) card.addView(rg, new LinearLayout.LayoutParams(Ui.dp(icon * 0.85f), Ui.dp(icon * 0.85f))); }
-                card.bind = n2 -> { n.setText(n2.title); if (pa != null && n2.type == Live.PROGRESS) pa.progress = prog(n2); rg.set(n2.max > 0 && n2.progress >= 0 ? (int) (100L * n2.progress / n2.max) : -1, ""); pc.setText(n2.max > 0 && n2.progress >= 0 ? (100L * n2.progress / n2.max) + "%" : ""); };
+                card.bind = n2 -> { n.setText(n2.title); if (pa != null && n2.type == Live.PROGRESS) { pa.progress = prog(n2); pa.stalled = n2.stalled || IslandService.offline(); } rg.set(n2.max > 0 && n2.progress >= 0 ? (int) (100L * n2.progress / n2.max) : -1, ""); pc.setText(n2.max > 0 && n2.progress >= 0 ? (100L * n2.progress / n2.max) + "%" : ""); };
                 break; }
             default: { // NOTIF and anything else
                 card.prefW = Math.min(maxW, base + Ui.dp(170));
@@ -534,7 +534,7 @@ final class Cards {
         card.post(tick);
         card.bind = n -> {
             card.tag = n; title.setText(n.title); artist.setText(n.text); album.setText(n.album); album.setVisibility(n.album.isEmpty() ? View.GONE : View.VISIBLE); setImg(art, n.art != null ? n.art : n.icon);
-            sb.setMax(Math.max(1, n.max)); t1.setText(n.max > 0 ? mmss(n.max) : "–:––");   // a player that has not said how long the song is yet: the line waits for it if (w != null) w.set(n.playing, P.i("waveColor") != 0 ? P.i("waveColor") : (n.color != 0 ? n.color : Ui.CYAN));
+            sb.setMax(Math.max(1, n.max)); t1.setText(n.max > 0 ? mmss(n.max) : "–:––");   /* a player that has not said how long the song is yet: the line waits for it */ if (w != null) w.set(n.playing, P.i("waveColor") != 0 ? P.i("waveColor") : (n.color != 0 ? n.color : Ui.CYAN));
             View g = ((LinearLayout) pp[0]).getChildAt(0); if (g instanceof Glyph) ((Glyph) g).set(n.playing ? Glyph.PAUSE : Glyph.PLAY);
         };
     }
@@ -625,11 +625,11 @@ final class Cards {
         LinearLayout hours = Ui.row(c); hours.setPadding(0, Ui.dp(12), 0, 0);
         for (int i = 0; i < w.hours.size(); i++) {
             LinearLayout hc = Ui.col(c); hc.setGravity(Gravity.CENTER_HORIZONTAL);
-            hc.addView(t(c, w.hours.get(i), 11, false, 0.6f)); hc.addView(weatherIcon(c, w, w.hourCode.get(i), w.day, 24, 0)); hc.addView(t(c, Math.round(w.hourTemp.get(i)) + "°", 12, true, 1));
+            hc.addView(t(c, Feeds.hourLabel(w.hours.get(i)), 11, false, 0.6f)); hc.addView(weatherIcon(c, w, w.hourCode.get(i), w.day, 24, 0)); hc.addView(t(c, Math.round(w.hourTemp.get(i)) + "°", 12, true, 1));
             hours.addView(hc, Ui.lpw(1));
         }
         card.addView(hours);
-        card.addView(Ui.gap(c, 6)); card.addView(t(c, "Weather data by Open-Meteo.com (CC BY 4.0)", 10, false, 0.4f));
+        card.addView(Ui.gap(c, 6)); card.addView(t(c, w.fromApp ? "From your weather app" : "Weather data by Open-Meteo.com (CC BY 4.0)", 10, false, 0.4f));
     }
 
     static final String[][] TILES = {{"torch", "Torch", "✦"}, {"wifi", "Wi-Fi", "≋"}, {"bt", "Bluetooth", "ᛒ"}, {"dnd", "Do not disturb", "☾"}, {"ringer", "Sound", "♪"},

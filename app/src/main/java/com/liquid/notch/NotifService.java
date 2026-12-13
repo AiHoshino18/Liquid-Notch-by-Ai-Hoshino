@@ -162,12 +162,32 @@ public class NotifService extends NotificationListenerService {
         if (NAV_APPS.contains(pkg) && ongoing) { if (P.b("track") && P.b("nav")) { Live l = base("p:" + s.getKey(), Live.NAV, s, title, text); l.anim = Feeds.anim(pkg, null, title, text); if (!l.anim.matches("map|turn_left|turn_right|straight|u_turn|roundabout|compass|parking|fuel|ev_station")) l.anim = "map"; /* driving: the route and its turns, never a "time to leave" */ post(l); } return; }
         int max = x.getInt(Notification.EXTRA_PROGRESS_MAX, 0), prog = x.getInt(Notification.EXTRA_PROGRESS, 0); boolean indet = x.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false);
         boolean delivery = DELIVERY_APPS.contains(pkg), progressStyle = tpl.contains("ProgressStyle");
+        // torrent apps: "Downloading: 1 Seeding: 0" and no bar. It stays as a download (its % from the app's own screen) until the app says none is downloading
+        if (Feeds.TORRENT.matcher(pkg).find() && max <= 0 && !delivery) {
+            int act = Feeds.torrentActive(lc);
+            if (act == 0) {
+                Live was = wasProgress.remove(s.getKey());
+                if (was != null) {
+                    IslandService.removeKey("p:" + s.getKey()); Feeds.torrentGone(pkg);
+                    java.util.regex.Matcher sd = java.util.regex.Pattern.compile("seeding\\s*:?\\s*(\\d+)").matcher(lc);
+                    if (P.b("track") && (sd.find() && Integer.parseInt(sd.group(1)) > 0 || lc.contains("complete"))) { Live dn = base("n:" + s.getKey(), Live.NOTIF, s, "Download complete", label(pkg)); dn.glyph = "done"; dn.anim = "download"; dn.until = System.currentTimeMillis() + 6000; post(dn); }
+                }
+                return;
+            }
+            if (act > 0 && P.b("track") && P.b("downloads")) {
+                Live l = base("p:" + s.getKey(), Live.PROGRESS, s, title, text); l.chan = chan; l.extra = "down"; l.anim = "download"; Feeds.torrentFill(l, label(pkg)); l.stalled = Feeds.stalled(lc);
+                wasProgress.put(s.getKey(), l); Feeds.saw(pkg, label(pkg), chan, title, text, l.anim, true); post(l); IslandService.torrentTick(); return;
+            }
+        }
         boolean transferChan = chan.matches("(?s).*(download|upload|posting|sending|backup|sync|transfer).*");
-        if ((ongoing || transferChan && !lc.matches("(?s).*\\b(complete|completed|done|finished|failed|saved|posted|shared|uploaded|downloaded)\\b.*")) && (max > 0 || indet || progressStyle || delivery)) {
+        boolean barRunning = max > 0 && prog < max && !indet;   // a bar that is not full yet: still going, whatever its words say ("Downloaded 45 MB of 100 MB")
+        boolean doneWords = !barRunning && lc.matches("(?s).*\\b(complete|completed|done|finished|failed|saved|posted|shared|uploaded|downloaded)\\b.*");
+        if ((ongoing || barRunning || transferChan && !doneWords) && (max > 0 || indet || progressStyle || delivery)) {
             if (P.b("track") && (delivery || progressStyle || P.b("downloads"))) {
                 Live l = base("p:" + s.getKey(), Live.PROGRESS, s, title, text); l.chan = chan; l.max = max; l.progress = indet ? -1 : prog; if (max <= 0) { l.max = 0; l.progress = -1; }
                 if (P.b("fTransfer") && !delivery) l.extra = Feeds.direction(lc);
                 l.anim = Feeds.progressAnim(pkg, chan, title, text);
+                l.stalled = Feeds.stalled(lc);   // paused, waiting for the network: the animation goes grey
                 Live before0 = wasProgress.get(s.getKey());   // what it is stays for the whole upload / download: no switching between kinds (no flicker)
                 if (before0 != null && Feeds.learned(pkg, chan, title, text).isEmpty() && !Feeds.GENERIC.contains(before0.anim) && (Feeds.GENERIC.contains(l.anim) || !"ig_post".equals(before0.anim))) l.anim = before0.anim;   // only a plain "post" may still turn out to be a story or close friends   // the story / reel / Snap / file that is moving, its own colours fill in as it goes
                 l.sub = eta(s.getKey(), l.progress, l.max); if (l.sub.isEmpty()) l.sub = label(l.pkg);

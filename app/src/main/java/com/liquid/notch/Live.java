@@ -9,7 +9,7 @@ final class Live {
             "music", "timer", "progress", "net", "sport", "weather", "idle"};
 
     final String key; final int type;
-    int style = -1;   // Playground: this charging style instead of yours
+    int style = -1; boolean torrent, stalled; float speed = 1f;   // speed: how fast the media plays now (1.5× video, 0 while it loads)   // Playground: this charging style instead of yours
     String anim = "", chan = "";   // chan: the notification's channel "id|name" (what kind of notification)          // a live-activity animation shown with it (Lively.NAMES: "delivery_food", "flight" …)
     String pkg = "", title = "", text = "", sub = "", glyph = "", album = "", extra = "";   // extra: an OTP code, a payment amount, "up" / "down" for transfers
     Object icon, art, bg, badge; // Bitmap / Drawable on the phone (bg: blurred album art, badge: the app's icon on a chat avatar)
@@ -25,7 +25,7 @@ final class Live {
     Live(String key, int type) { this.key = key; this.type = type; }
     Live copy() { return copy(key); }
     Live copy(String newKey) {
-        Live c = new Live(newKey, type); c.pkg = pkg; c.title = title; c.text = text; c.sub = sub; c.glyph = glyph; c.album = album; c.extra = extra; c.anim = anim; c.chan = chan; c.style = style;
+        Live c = new Live(newKey, type); c.pkg = pkg; c.title = title; c.text = text; c.sub = sub; c.glyph = glyph; c.album = album; c.extra = extra; c.anim = anim; c.chan = chan; c.style = style; c.torrent = torrent; c.stalled = stalled; c.speed = speed;
         c.icon = icon; c.art = art; c.bg = bg; c.badge = badge; c.color = color; c.posted = posted; c.until = until; c.chronoBase = chronoBase; c.countDown = countDown; c.chrono = chrono;
         c.progress = progress; c.max = max; c.playing = playing; c.ringing = ringing; c.ongoing = ongoing; c.payload = payload; return c;
     }

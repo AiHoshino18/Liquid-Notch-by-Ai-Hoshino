@@ -17,7 +17,7 @@ final class Engine {
         Live old = items.get(l.key);
         items.put(l.key, l);
         // a NEW live activity (music starting, a download, a timer, plugging in …) comes to the front; swipe to go back to the one you had
-        if (old == null && l.until <= 0 && swipeable(l) && l.type != Live.CHARGE) pinned = l.key;
+        if (old == null && l.until <= 0 && swipeable(l) && l.type != Live.CHARGE && !blank()) pinned = l.key;   // on the blank page it stays blank
         return old == null || !old.sameAs(l);
     }
     /** things you can swipe between (not a ringing call or an open panel, not the idle island) */
@@ -79,17 +79,28 @@ final class Engine {
     /** bring this item to the big island (tap on the second island) */
     void pin(String key) { if (items.containsKey(key)) pinned = key; }
 
-    /** Swipe: bring the next (dir > 0) or previous item to the front. Goes round all of them (not just the first two). */
+    /** the blank page: you swiped to an empty island; it stays empty (live activities wait behind it, pop-ups still pass) until you swipe again */
+    static final String BLANK = "__blank__";
+    static final Live BLANK_LIVE = new Live(BLANK, Live.IDLE);
+    boolean blank() { return BLANK.equals(pinned); }
+
+    /** Swipe: bring the next (dir > 0) or previous item to the front. Goes round all of them (not just the first two), and the blank page after the last one. */
     Live cycle(int dir) {
-        List<Live> o = ordered(); if (o.isEmpty()) return null;
-        if (o.get(0).type <= Live.QUICK) return o.get(0);   // a ringing call or open panel cannot be swiped away
-        if (popup(o.get(0))) items.remove(o.get(0).key);   // swiping a passing pop-up sends it away
-        if (o.get(0).type == Live.CHARGE) o.get(0).posted = Math.min(o.get(0).posted, System.currentTimeMillis() - 9000);   // swiped past the "just plugged in" moment: charging goes back in line
-        List<Live> nat = natural(); if (nat.isEmpty()) return null;
-        String cur = o.get(0).key; int idx = -1; for (int i = 0; i < nat.size(); i++) if (nat.get(i).key.equals(cur)) idx = i;
-        if (idx < 0) { idx = 0; for (int i = 0; i < nat.size(); i++) if (nat.get(i).key.equals(pinned)) idx = i; if (pinned == null || nat.size() == 1) { pinned = nat.get(0).key; return nat.get(0); } }
-        int n = nat.size(); if (n < 2) return nat.get(0);
-        int next = ((idx + (dir > 0 ? 1 : -1)) % n + n) % n;
+        List<Live> o = ordered();
+        if (!o.isEmpty() && o.get(0).type <= Live.QUICK) return o.get(0);   // a ringing call or open panel cannot be swiped away
+        if (!o.isEmpty() && popup(o.get(0))) items.remove(o.get(0).key);   // swiping a passing pop-up sends it away
+        if (!o.isEmpty() && o.get(0).type == Live.CHARGE) o.get(0).posted = Math.min(o.get(0).posted, System.currentTimeMillis() - 9000);   // swiped past the "just plugged in" moment: charging goes back in line
+        List<Live> nat = natural(); if (nat.isEmpty()) { boolean was = blank(); pinned = null; return was ? BLANK_LIVE : null; }
+        boolean withBlank = P.b("swipeBlank"); int n = nat.size(), slots = n + (withBlank ? 1 : 0);
+        int idx = -1;
+        if (blank()) idx = n;
+        else {
+            String cur = o.isEmpty() ? "" : o.get(0).key; for (int i = 0; i < n; i++) if (nat.get(i).key.equals(cur)) idx = i;
+            if (idx < 0) { for (int i = 0; i < n; i++) if (nat.get(i).key.equals(pinned)) idx = i; if (idx < 0) { pinned = nat.get(0).key; return nat.get(0); } }
+        }
+        if (slots < 2) return nat.get(0);
+        int next = ((idx + (dir > 0 ? 1 : -1)) % slots + slots) % slots;
+        if (next == n) { pinned = BLANK; return BLANK_LIVE; }
         Live l = nat.get(next); pinned = l.key;   // stays on the one you swiped to
         return l;
     }

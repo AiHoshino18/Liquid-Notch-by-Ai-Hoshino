@@ -29,7 +29,7 @@ final class Lively extends View {
     /** the live-activity animations by name ("delivery_food", "flight" …); the index is the kind of an ICON */
     static final String[] NAMES = {@NAMES@};
     static int id(String name) { for (int i = 0; i < NAMES.length; i++) if (NAMES[i].equals(name)) return i; return -1; }
-    final int what; int kind, color = 0xFFFFFFFF; boolean night; float level, progress = -9f; boolean up; private final long start = SystemClock.uptimeMillis(); private final Pen pen = new Pen();
+    final int what; int kind, color = 0xFFFFFFFF; boolean night; float level, progress = -9f; boolean up, stalled; private final long start = SystemClock.uptimeMillis(); private final Pen pen = new Pen();
     /** after a while small island icons slow to 20 frames a second (they keep moving) so an idle island stays light on the battery */
     long calmAfter;
     Lively(Context c, int what, int kind) { super(c); this.what = what; this.kind = kind; }
@@ -52,6 +52,9 @@ final class Lively extends View {
             case LOWBAT: lowBattery(pen, x, y, s, t); break;
             case CHARGE: charge(pen, kind, level, color & 0xFFFFFF, w, h, t); break;
             case ICON:
+                pen.prog = -1f;
+                if (stalled) { if (greyP.getColorFilter() == null) { ColorMatrix gm = new ColorMatrix(); gm.setSaturation(0f); greyP.setColorFilter(new ColorMatrixColorFilter(gm)); greyP.setAlpha(150); } c.saveLayer(0, 0, w, h, greyP); icon(pen, kind, x, y, s, t); c.restore(); break; }   // paused / no internet: all grey
+                if (progress > -5f && progress < 1f && (kind == DL || kind == UL)) { pen.prog = Math.max(0f, progress); icon(pen, kind, x, y, s, t); break; }   // moving: in full colour, its own bar shows how far
                 if (progress > -5f) progressIcon(c, w, h, x, y, s, t);   // uploading / downloading: the animation itself fills with its colours
                 else icon(pen, kind, x, y, s, t);
                 break;
@@ -66,6 +69,7 @@ final class Lively extends View {
      *  2 they run left to right (sound waves, chat lines, video) */
     static final java.util.Set<String> SWEEP = new java.util.HashSet<>(java.util.Arrays.asList("rotation", "app_updated", "refund", "timezone", "time_changed", "compass", "alarm_clock", "stopwatch", "globe", "mention", "watch", "ig_reel_audio", "dc_online", "dc_call", "tg_voice_chat", "tg_self_destruct", "sc_replay", "ms_location_live", "hourglass", "saver", "cool", "hot", "ig_story", "ig_close_friends", "ig_story_reply", "ig_mention_story", "ig_highlight", "ig_live", "story", "live", "sc_story", "sc_group_story", "sc_spotlight", "tg_story", "tg_live_story", "tg_video_message", "sync", "dc_voice_join", "dc_stream_live", "ig_note", "ms_note", "wa_status", "wa_video_note", "wa_live_location", "wa_disappearing", "wa_view_once")), WIPE = new java.util.HashSet<>(java.util.Arrays.asList("stocks_up", "stocks_down", "heart_rate", "typing", "comment", "tg_poll", "ms_poll", "todo", "news", "dc_forum", "dc_thread", "tg_topic", "train", "bus", "ride", "delivery_food", "out_for_delivery", "ms_seen", "sms", "email", "flight", "bike", "walking", "running", "steps", "tg_voice_message", "ms_voice", "voicemail", "podcast", "audiobook", "music_note", "ig_reel_audio", "video", "film", "tv", "sc_snap_video", "dc_soundboard", "message", "sms", "ms_message", "tg_message", "ig_dm", "sc_chat", "dc_dm", "wa_message", "wa_voice", "wa_video", "wa_group", "wa_reply", "wa_edited"));
     static int progressMode(int kind) { String n = kind >= 0 && kind < NAMES.length ? NAMES[kind] : ""; return SWEEP.contains(n) ? 1 : WIPE.contains(n) ? 2 : 0; }
+    private final Paint greyP = new Paint(); static final int DL = id("download"), UL = id("upload");
     private final Paint dimP = new Paint(); private final Path clip = new Path(); private final RectF cr = new RectF(); private long doneFrom;
     /** the whole animation keeps moving at full size: a faded grey copy underneath, its real colours over the part that is done */
     private void progressIcon(Canvas c, float w, float h, float x, float y, float s, float t) {
@@ -100,6 +104,7 @@ final class Lively extends View {
 
     // ---------------- the pen ----------------
     static final class Pen {
+        float prog = -1f;   // download / upload: how far (their own bar), -1 when it is not known
         Canvas c; private final Paint f = new Paint(Paint.ANTI_ALIAS_FLAG), st = new Paint(Paint.ANTI_ALIAS_FLAG); private final Path path = new Path(); private final RectF r = new RectF();
         Pen() { st.setStyle(Paint.Style.STROKE); st.setStrokeCap(Paint.Cap.ROUND); st.setStrokeJoin(Paint.Join.ROUND); }
         private static int col(int rgb, float a) { return (Math.round(Math.max(0, Math.min(1, a)) * 255) << 24) | (rgb & 0xFFFFFF); }
@@ -108,6 +113,7 @@ final class Lively extends View {
         static int[] palFor(int id) {
             if (id < 0) return null;
             String n = id < NAMES.length ? NAMES[id] : "";
+            if (n.equals("incognito_tabs")) return null;   // incognito stays dark grey
             if (n.endsWith("_off") || n.equals("app_removed") || n.equals("unplug")) return new int[]{0x5B6B8C, 0x9BB0D6};   // switched off: calm blue-slate
             if (id >= 249) return new int[]{0x25D366, 0x128C7E}; if (id >= 232) return new int[]{0xA033FF, 0x0099FF}; if (id >= 207) return new int[]{0x2AABEE, 0x7B61FF}; if (id >= 186) return new int[]{0x5865F2, 0xEB459E};
             if (id >= 167) return new int[]{0xA05DCD, 0x0EADFF}; if (id >= 145) return new int[]{0xD62976, 0xFA7E1E};
@@ -212,6 +218,7 @@ function fillOf(c, col, a, x0, y0, x1, y1) { const m = Math.max(x1 - x0, y1 - y0
 const PALS = [[0x5E5CE6, 0xBF5AF2], [0x0A84FF, 0x64D2FF], [0xFF375F, 0xFF9F0A], [0x30D158, 0x64D2FF], [0xBF5AF2, 0xFF375F], [0xFF9F0A, 0xFFD60A], [0x5AC8FA, 0x5E5CE6], [0x34C759, 0xFFD60A]];
 function palFor(id) {
   if (id < 0 || id === undefined) return null; const n = NAMES_[id] || '';
+  if (n === 'incognito_tabs') return null;
   if (n.endsWith('_off') || n === 'app_removed' || n === 'unplug') return [0x5B6B8C, 0x9BB0D6];
   if (id >= 249) return [0x25D366, 0x128C7E]; if (id >= 232) return [0xA033FF, 0x0099FF]; if (id >= 207) return [0x2AABEE, 0x7B61FF]; if (id >= 186) return [0x5865F2, 0xEB459E];
   if (id >= 167) return [0xA05DCD, 0x0EADFF]; if (id >= 145) return [0xD62976, 0xFA7E1E];
@@ -227,7 +234,7 @@ function tcOf(id, pal, col) {
   if (q[1] < 0.25 && q[2] > 0.08 && q[2] < 0.97) { const qa = hsvOf(pal[0]), qb = hsvOf(pal[1]); out = q[2] < 0.35 ? hsv2(qa[0], 0.72, 0.2 + q[2] * 0.7) : q[2] > 0.75 ? hsv2(qb[0], 0.42, 1) : hsv2(qa[0], 0.78, 0.95); }
   TC.set(key, out); return out;
 }
-function Pen(ctx) { this.c = ctx; }
+function Pen(ctx) { this.c = ctx; this.prog = -1; }
 Pen.prototype = {
   tint(id) { this.tid = id; this.pal = palFor(id); this.wh = false; },
   tintPal(a, b, w) { this.tid = -2 - ((a & 0xFFFF) ^ (b << 4)) - (w ? 1 << 22 : 0); this.pal = [a, b]; this.wh = w; },
