@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Liquid Notch</string>
-    <string name="a11y_desc">Liquid Notch draws the island around your front camera and shows your notifications, music, calls, charging and more in it. It also reads the volume keys when you choose the notch volume instead of the system one. When Android hides a one-time code from apps (Android 15 and newer), it reads only the notification popup to find the code so you can copy it. It does not read your apps, and nothing leaves your phone.</string>
+    <string name="a11y_desc">Liquid Notch draws the island around your front camera and shows your notifications, music, calls, charging and more in it. It also reads the volume keys when you choose the notch volume instead of the system one. When Android hides a one-time code from apps (Android 15 and newer), it reads only the notification popup to find the code so you can copy it. In Instagram, Snapchat, YouTube, WhatsApp and Telegram it notices which share button you tap (like Close Friends or Your story) so your upload shows with the right animation; it keeps only that button's name, for ten minutes, on your phone. It does not read your apps, and nothing leaves your phone.</string>
 </resources>

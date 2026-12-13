@@ -86,6 +86,7 @@ public class NotifService extends NotificationListenerService {
             boolean pop = true;
             if (rm != null) { Ranking r = new Ranking();
                 if (rm.getRanking(sbn.getKey(), r)) {
+                    if (Build.VERSION.SDK_INT >= 26 && hiding(sbn.getPackageName()) && r.getChannel() != null) lowerNow(sbn.getPackageName(), r.getChannel());
                     boolean keep = isOngoingKind(sbn) || wasProgress.containsKey(sbn.getKey());
                     if (!keep && (r.getImportance() <= android.app.NotificationManager.IMPORTANCE_MIN || !P.b("notifSilent") && r.getImportance() < android.app.NotificationManager.IMPORTANCE_DEFAULT)) return;
                     if (!r.matchesInterruptionFilter() && P.b("notifDnd")) pop = false;   // Do Not Disturb holds it back: it waits quietly in the shade, so no pop-up here either
@@ -122,6 +123,17 @@ public class NotifService extends NotificationListenerService {
         if (tpl.contains("MediaStyle") || x.containsKey(Notification.EXTRA_MEDIA_SESSION)) return;   // music: from the media session
         String title = cs(x.getCharSequence(Notification.EXTRA_TITLE)), text = cs(x.getCharSequence(Notification.EXTRA_BIG_TEXT));
         if (text.isEmpty()) text = cs(x.getCharSequence(Notification.EXTRA_TEXT));
+        if (title.isEmpty()) title = cs(x.getCharSequence(Notification.EXTRA_TITLE_BIG));
+        if (text.isEmpty()) { CharSequence[] lines = x.getCharSequenceArray(Notification.EXTRA_TEXT_LINES); if (lines != null && lines.length > 0) text = cs(lines[lines.length - 1]); }
+        if (text.isEmpty()) text = cs(x.getCharSequence(Notification.EXTRA_SUMMARY_TEXT));
+        if (text.isEmpty()) text = cs(x.getCharSequence(Notification.EXTRA_SUB_TEXT));
+        if (text.isEmpty() && n.tickerText != null) text = cs(n.tickerText);
+        if (title.isEmpty() && !text.isEmpty()) title = label(pkg);
+        String chan = "";   // the notification's own channel ("Posting…", "Downloads", "Incoming calls"): what kind of notification it is
+        if (Build.VERSION.SDK_INT >= 26) { CharSequence cname = null; try { Ranking r = new Ranking(); if (getCurrentRanking().getRanking(s.getKey(), r) && r.getChannel() != null) cname = r.getChannel().getName(); } catch (Throwable ignored) { } chan = Feeds.chan(n.getChannelId(), cname); }
+        if (Feeds.WEATHER_APP.matcher(pkg).find() || pkg.equals("com.google.android.googlequicksearchbox") && chan.matches("^7[12]\\|.*")) {   // your phone's own weather app: its notification is the weather
+            Feeds.Weather w = Feeds.weatherFromText(title, text); if (w != null) IslandService.phoneWeather(w, pkg);
+        }
         String lc = (title + " " + text).toLowerCase();
 
         if (Notification.CATEGORY_CALL.equals(n.category) || tpl.contains("CallStyle")) {
@@ -145,20 +157,23 @@ public class NotifService extends NotificationListenerService {
             post(l); return;
         }
         if (NAV_APPS.contains(pkg) && fresh && lc.matches("(?s).*\\b(you('ve| have) arrived|arrived at|destination reached|you've reached|you have reached)\\b.*") && arrivedKeys.add(s.getKey())) IslandService.arrived(title.isEmpty() ? "You have arrived" : title);
-        if (NAV_APPS.contains(pkg) && ongoing) { if (P.b("track") && P.b("nav")) { Live l = base("p:" + s.getKey(), Live.NAV, s, title, text); l.anim = Feeds.anim(pkg, null, title, text); if (l.anim.isEmpty() || "message".equals(l.anim)) l.anim = "map"; post(l); } return; }
+        if (NAV_APPS.contains(pkg) && ongoing) { if (P.b("track") && P.b("nav")) { Live l = base("p:" + s.getKey(), Live.NAV, s, title, text); l.anim = Feeds.anim(pkg, null, title, text); if (!l.anim.matches("map|turn_left|turn_right|straight|u_turn|roundabout|compass|parking|fuel|ev_station")) l.anim = "map"; /* driving: the route and its turns, never a "time to leave" */ post(l); } return; }
         int max = x.getInt(Notification.EXTRA_PROGRESS_MAX, 0), prog = x.getInt(Notification.EXTRA_PROGRESS, 0); boolean indet = x.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false);
         boolean delivery = DELIVERY_APPS.contains(pkg), progressStyle = tpl.contains("ProgressStyle");
-        if (ongoing && (max > 0 || indet || progressStyle || delivery)) {
+        boolean transferChan = chan.matches("(?s).*(download|upload|posting|sending|backup|sync|transfer).*");
+        if ((ongoing || transferChan && !lc.matches("(?s).*\\b(complete|completed|done|finished|failed|saved|posted|shared|uploaded|downloaded)\\b.*")) && (max > 0 || indet || progressStyle || delivery)) {
             if (P.b("track") && (delivery || progressStyle || P.b("downloads"))) {
                 Live l = base("p:" + s.getKey(), Live.PROGRESS, s, title, text); l.max = max; l.progress = indet ? -1 : prog; if (max <= 0) { l.max = 0; l.progress = -1; }
                 if (P.b("fTransfer") && !delivery) l.extra = Feeds.direction(lc);
-                l.anim = Feeds.progressAnim(pkg, title, text);   // the story / reel / Snap / file that is moving, its own colours fill in as it goes
+                l.anim = Feeds.progressAnim(pkg, chan, title, text);
+                Live before0 = wasProgress.get(s.getKey());   // what it is stays for the whole upload / download: no switching between kinds (no flicker)
+                if (before0 != null && !Feeds.GENERIC.contains(before0.anim) && (Feeds.GENERIC.contains(l.anim) || !"ig_post".equals(before0.anim))) l.anim = before0.anim;   // only a plain "post" may still turn out to be a story or close friends   // the story / reel / Snap / file that is moving, its own colours fill in as it goes
                 l.sub = eta(s.getKey(), l.progress, l.max); if (l.sub.isEmpty()) l.sub = label(l.pkg);
                 wasProgress.put(s.getKey(), l); post(l);
             }
             return;
         }
-        Live done = wasProgress.remove(s.getKey());
+        Live done = wasProgress.remove(s.getKey()); if (done != null) Feeds.hintUsed(pkg);
         if (done != null) {
             IslandService.removeKey("p:" + s.getKey()); rates.remove(s.getKey());
             boolean complete = max <= 0 || prog >= max;
@@ -169,7 +184,7 @@ public class NotifService extends NotificationListenerService {
             }
         }
         if (ongoing && !P.b("notifOngoing")) return;
-        if ((n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;
+        if ((n.flags & Notification.FLAG_GROUP_SUMMARY) != 0 && hasChildren(s)) return;
         // chats: the newest message and who sent it
         Parcelable[] msgs = x.getParcelableArray(Notification.EXTRA_MESSAGES);
         String body = null, who = "", conv = cs(x.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE)); long mts = 0; boolean news;
@@ -184,7 +199,7 @@ public class NotifService extends NotificationListenerService {
             said.put(s.getKey(), who + "|" + mts + "|" + mt);
             if (!mt.isEmpty()) { body = mt; text = mt; if (!conv.isEmpty()) { title = conv; if (!who.isEmpty()) text = who + ": " + mt; } else if (!who.isEmpty()) title = who; }
         } else {
-            String sig = title + "|" + text; said.put(s.getKey(), sig);
+            String sig = title + "|" + text + (ongoing || (n.flags & Notification.FLAG_ONLY_ALERT_ONCE) != 0 ? "" : "|" + n.when); said.put(s.getKey(), sig);
             CharSequence[] hist = x.getCharSequenceArray(Notification.EXTRA_REMOTE_INPUT_HISTORY);
             boolean replied = hist != null && hist.length > 0 && hist[0] != null && before != null;   // Android added your reply to it
             news = !sig.equals(before) && !replied;
@@ -199,7 +214,7 @@ public class NotifService extends NotificationListenerService {
         Live l = base("n:" + s.getKey(), Live.NOTIF, s, title, text);
         Object pic = x.getParcelable(Notification.EXTRA_PICTURE); if (pic instanceof Bitmap) l.art = pic;
         boolean convo = body != null && (msgs != null && msgs.length > 0 || Notification.CATEGORY_MESSAGE.equals(n.category));
-        l.anim = Feeds.anim(pkg, n.category, title, text, convo ? body : null, who, conv);   // the live-activity animation for what happened (a story reply, a delivery, a voice message); a friend's own words never pick it
+        l.anim = Feeds.anim(pkg, chan, n.category, title, text, convo ? body : null, who, conv);   // the live-activity animation for what happened (a story reply, a delivery, a voice message); a friend's own words never pick it
         boolean chat = Notification.CATEGORY_MESSAGE.equals(n.category) || (msgs != null && msgs.length > 0) || tpl.contains("Messaging") || CHAT_APPS.contains(pkg);
         if (chat) { l.glyph = "chat"; try { if (n.getLargeIcon() != null) l.badge = appIcon(pkg); } catch (Throwable ignored) { } }
         else if (Notification.CATEGORY_EMAIL.equals(n.category)) l.glyph = "mail";
@@ -263,6 +278,13 @@ public class NotifService extends NotificationListenerService {
         return Color.HSVToColor(hsv);
     }
 
+    /** another notification of the same group is showing (then this summary only repeats them) */
+    private boolean hasChildren(StatusBarNotification sum) {
+        String g = sum.getNotification().getGroup(); if (g == null) return false;
+        try { for (StatusBarNotification o : getActiveNotifications()) if (o != sum && sum.getPackageName().equals(o.getPackageName()) && g.equals(o.getNotification().getGroup()) && (o.getNotification().flags & Notification.FLAG_GROUP_SUMMARY) == 0) return true; } catch (Throwable ignored) { }
+        return false;
+    }
+
     // ---------------- no double pop-ups ----------------
     // With the companion link (Setup › No double pop-ups) a notification listener may change other apps' notification channels.
     // For the apps you choose, channels that pop up over the screen become "sound, no pop-up": the notification still arrives
@@ -270,6 +292,42 @@ public class NotifService extends NotificationListenerService {
     static final Set<String> NEVER_HIDE = new HashSet<>(Arrays.asList("com.android.dialer", "com.google.android.dialer", "com.samsung.android.dialer", "com.android.server.telecom", "com.android.phone", "android", "com.android.systemui"));
     static boolean hiding(String pkg) { return pkg != null && !NEVER_HIDE.contains(pkg) && !CLOCK_APPS.contains(pkg) && (P.b("hideAll") || P.inSet("hidePkgs", pkg)); }
     private static final Set<String> checked = new HashSet<>();
+    /** this channel just popped up: make it "sound, no pop-up" now (only the island shows it), keeping the old setting to put back */
+    void lowerNow(String pkg, android.app.NotificationChannel ch) {
+        if (Build.VERSION.SDK_INT < 26 || ch == null || ch.getImportance() < android.app.NotificationManager.IMPORTANCE_HIGH) return;
+        String id = ch.getId() == null ? "" : ch.getId().toLowerCase(java.util.Locale.US), name = ch.getName() == null ? "" : ch.getName().toString().toLowerCase(java.util.Locale.US);
+        if (id.contains("call") || id.contains("ring") || id.contains("alarm") || id.contains("voip") || name.contains("call") || name.contains("alarm")) return;
+        try {
+            String k = "hc:" + pkg + ":" + ch.getId();
+            P.sp.edit().putInt(k, ch.getImportance()).putString("hn:" + pkg + ":" + ch.getId(), ch.getName() == null ? "" : ch.getName().toString()).apply();
+            ch.setImportance(android.app.NotificationManager.IMPORTANCE_DEFAULT); updateNotificationChannel(pkg, android.os.Process.myUserHandle(), ch);
+            backupLater();
+        } catch (Throwable ignored) { }
+    }
+    private final Runnable backup = () -> { try { Backup.write(this); } catch (Throwable ignored) { } };
+    void backupLater() { h.removeCallbacks(backup); h.postDelayed(backup, 3000); }
+    /** put pop-ups back from a saved file: Liquid Notch's own backup, or Dynamic Notch's notif_setting_dynamic_island.json */
+    int restoreFrom(String json) {
+        int n = 0;
+        if (Build.VERSION.SDK_INT < 26) return 0;
+        try {
+            org.json.JSONObject o = new org.json.JSONObject(json); android.os.UserHandle me = android.os.Process.myUserHandle();
+            for (java.util.Iterator<String> it = o.keys(); it.hasNext(); ) {
+                String key = it.next(); Object v = o.get(key);
+                org.json.JSONObject a = v instanceof String ? new org.json.JSONObject((String) v) : (org.json.JSONObject) v;
+                String pkg = a.optString("packageName", key.replace("_appValue", ""));
+                org.json.JSONArray ids = a.optJSONArray("channelsId"), imps = a.optJSONArray("importance"); if (ids == null || imps == null) continue;
+                java.util.Map<String, Integer> want = new HashMap<>(); for (int i = 0; i < ids.length() && i < imps.length(); i++) want.put(ids.getString(i), imps.getInt(i));
+                try {
+                    for (android.app.NotificationChannel ch : getNotificationChannels(pkg, me)) {
+                        Integer w = want.get(ch.getId()); if (w == null || w == ch.getImportance()) continue;
+                        ch.setImportance(w); updateNotificationChannel(pkg, me, ch); P.sp.edit().remove("hc:" + pkg + ":" + ch.getId()).remove("hn:" + pkg + ":" + ch.getId()).apply(); n++;
+                    }
+                } catch (Throwable ignored) { }
+            }
+        } catch (Throwable ignored) { }
+        return n;
+    }
     void hidePopups(String pkg, boolean hide) {
         if (Build.VERSION.SDK_INT < 26 || pkg == null || pkg.equals(getPackageName())) return;
         if (hide && !checked.add(pkg + "@" + (System.currentTimeMillis() / 600000))) return;   // look again at most every 10 minutes (new channels)
@@ -280,9 +338,9 @@ public class NotifService extends NotificationListenerService {
                 if (id.contains("call") || id.contains("ring") || id.contains("alarm") || name.contains("call") || name.contains("alarm")) continue;   // calls and alarms keep their full-screen pop-up
                 String k = "hc:" + pkg + ":" + ch.getId();
                 if (hide && ch.getImportance() >= android.app.NotificationManager.IMPORTANCE_HIGH) {
-                    P.sp.edit().putInt(k, ch.getImportance()).apply(); ch.setImportance(android.app.NotificationManager.IMPORTANCE_DEFAULT); updateNotificationChannel(pkg, me, ch);
+                    P.sp.edit().putInt(k, ch.getImportance()).putString("hn:" + pkg + ":" + ch.getId(), ch.getName() == null ? "" : ch.getName().toString()).apply(); ch.setImportance(android.app.NotificationManager.IMPORTANCE_DEFAULT); updateNotificationChannel(pkg, me, ch); backupLater();
                 } else if (!hide && P.sp.contains(k)) {
-                    ch.setImportance(P.sp.getInt(k, android.app.NotificationManager.IMPORTANCE_HIGH)); updateNotificationChannel(pkg, me, ch); P.sp.edit().remove(k).apply();
+                    ch.setImportance(P.sp.getInt(k, android.app.NotificationManager.IMPORTANCE_HIGH)); updateNotificationChannel(pkg, me, ch); P.sp.edit().remove(k).remove("hn:" + pkg + ":" + ch.getId()).apply(); backupLater();
                 }
             }
         } catch (Throwable ignored) { }   // no companion link yet: nothing changes
@@ -294,7 +352,7 @@ public class NotifService extends NotificationListenerService {
         for (String k : P.sp.getAll().keySet()) if (k.startsWith("hc:")) { String rest = k.substring(3); int i = rest.indexOf(':'); if (i > 0) was.add(rest.substring(0, i)); }
         for (String pkg : was) if (!hiding(pkg)) hidePopups(pkg, false);
         if (!P.b("hideAll")) for (String pkg : P.set("hidePkgs")) hidePopups(pkg, true);
-        else try { for (StatusBarNotification sb : getActiveNotifications()) if (hiding(sb.getPackageName())) hidePopups(sb.getPackageName(), true); } catch (Throwable ignored) { }
+        else new Thread(() -> { try { for (ApplicationInfo ai : getPackageManager().getInstalledApplications(0)) if (hiding(ai.packageName)) hidePopups(ai.packageName, true); } catch (Throwable ignored) { } }, "hide-all").start();
     }
     static void syncHideNow() { if (I != null) I.h.post(I::syncHide); }
     static boolean linked(android.content.Context c) {

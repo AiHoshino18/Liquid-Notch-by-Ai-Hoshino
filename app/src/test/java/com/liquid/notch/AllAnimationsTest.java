@@ -1,0 +1,376 @@
+package com.liquid.notch;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Every one of the 312 drawn animations, checked: each is picked by the notification it belongs to, the way the phone delivers it
+ * (app, channel "id|name", title, text), and the known look-alikes never steal it (a Chrome download is not a globe / time zone,
+ * a close friends story upload is not a post, someone else's "uploaded a video" is not your upload).
+ * Mode: n = a notification, c = a chat message (title = sender, text = message), p = an upload / download in progress,
+ * h:ANIM = the same progress notification right after you tapped that button in the app.
+ * The 30 animations for the phone's own events (airplane mode, torch, charging, Bluetooth…) never come from a notification: SYSTEM checks they are
+ * still used by the island for those events.
+ */
+public class AllAnimationsTest {
+    static final String[][] CASES = {
+            // ---- downloads and uploads (any app) ----
+            {"com.android.chrome", "downloads|active downloads", "n", "Downloading…", "7 min left", "download"},
+            {"com.android.chrome", "downloads|active downloads", "p", "Downloading…", "7 min left", "download"},
+            {"com.android.chrome", "downloads|active downloads", "p", "movie.mkv", "223.90 MB / 2.11 GB • 13 mins left", "download"},
+            {"com.android.chrome", "completed_downloads|completed downloads", "n", "movie.mkv", "Download complete", "download"},
+            {"com.brave.browser", "downloads|active downloads", "p", "Downloading 1 file", "2 min left", "download"},
+            {"com.example.cloud", "", "p", "Uploading 3 files", "45%", "upload"},
+            {"com.zarz.mornye", "download_progress|download progress", "p", "Song.mp3", "Downloading", "download"},
+            {"com.android.chrome", "webrtc_cam_and_mic|camera and microphone use", "n", "meet.google.com", "Using your camera", "cam_on"},
+            {"com.android.chrome", "web:https://news.site;1|news.site", "n", "Breaking news", "Markets fall", "news"},
+            {"com.android.chrome", "incognito|incognito", "n", "Close incognito tabs", "", "globe"},
+            {"com.coloros.soundrecorder", "recorderservice_new_channel_id|audio recording", "n", "Recording", "00:12", "mic_on"},
+            {"com.coloros.alarmclock", "default_city_init_service_channel_id|world clock", "n", "World clock", "London 08:30", "timezone"},
+            {"com.android.systemui", "", "n", "Screenshot saved", "Tap to view", "screenshot"},
+            {"com.nordvpn.android", "", "n", "Connected", "Protected", "vpn"},
+            {"com.google.android.apps.chromecast.app", "", "n", "Casting to Living Room TV", "", "cast"},
+            {"com.android.vending", "updates-available|updates available", "n", "Updates available", "3 apps", "gplay_update"},
+            {"com.android.settings", "", "n", "System update", "Android 16 is ready", "system_update"},
+            {"com.example.app", "", "n", "Update available", "New version 2.0", "app_updated"},
+            {"com.heytap.cloud", "", "n", "Syncing", "Contacts synced", "sync"},
+            // ---- messages, calls ----
+            {"com.example.chat", "", "c", "Asha", "Hi, are you free?", "message"},
+            {"com.yahoo.mobile.client.android.mail", "", "n", "Asha", "Meeting notes", "email"},
+            {"com.android.dialer", "", "n", "Missed call", "Asha", "missed_call"},
+            {"com.android.dialer", "", "n", "New voicemail", "Asha", "voicemail"},
+            {"com.example.chat", "", "n", "Asha", "Missed video call", "missed_call"},
+            {"us.zoom.videomeetings", "", "n", "Asha is inviting you to a video call", "", "video_call"},
+            {"com.example.chat", "", "n", "Team", "Group call started", "group_call"},
+            {"com.microsoft.teams", "", "n", "Standup in 5 minutes", "Daily sync", "meeting"},
+            {"com.twitter.android", "", "n", "Asha", "liked your post", "like"},
+            {"com.twitter.android", "", "n", "Asha", "started following you", "follow"},
+            {"com.twitter.android", "", "n", "Asha", "commented: nice", "comment"},
+            {"com.twitter.android", "", "n", "Asha", "mentioned you", "mention"},
+            {"com.twitter.android", "", "n", "Asha", "is live now", "live"},
+            {"com.facebook.katana", "", "n", "Asha", "added to their story", "story"},
+            {"com.twitter.android", "", "n", "Asha", "shared a post with you", "share"},
+            {"com.reddit.frontpage", "", "n", "Asha", "reacted 😂", "reaction"},
+            {"com.example.chat", "", "n", "Asha", "is typing…", "typing"},
+            {"com.google.android.apps.messaging", "bugle_default_channel|incoming messages", "c", "+91 98480 12345", "See you at 5", "sms"},
+            {"com.example.app", "", "n", "You have 5 new notifications", "", "bell_badge"},
+            {"com.truecaller", "", "n", "Asha", "Saved to contacts", "contact"},
+            {"com.tinder", "", "n", "New match", "Say hi", "dating"},
+            // ---- deliveries, shopping, money ----
+            {"in.swiggy.android", "", "n", "Your food is on the way", "Arriving in 12 min", "delivery_food"},
+            {"com.ubercab", "", "n", "Your driver is arriving", "White Swift", "ride"},
+            {"com.flipkart.android", "", "n", "Shipped", "Your order has been shipped", "package"},
+            {"in.amazon.mShop.android.shopping", "", "n", "Out for delivery", "Arriving today", "out_for_delivery"},
+            {"in.amazon.mShop.android.shopping", "", "n", "Delivered", "Your package was delivered", "delivered"},
+            {"com.myntra.android", "", "n", "Order confirmed", "Thanks for your order", "order_placed"},
+            {"com.myntra.android", "", "n", "Still thinking?", "Items in cart", "shopping_bag"},
+            {"com.example.shop", "", "n", "Use promo code SAVE20", "", "coupon"},
+            {"com.example.shop", "", "n", "Flash deal", "50% off today", "sale"},
+            {"com.example.bank", "", "n", "Money received", "You received ₹500", "coin_in"},
+            {"com.example.bank", "", "n", "Payment", "You paid ₹250", "coin_out"},
+            {"com.sbi.lotusintouch", "", "n", "Statement", "Your account summary", "bank"},
+            {"com.example.bank", "", "n", "Card alert", "₹900 spent on your card ending 1234", "card_payment"},
+            {"com.zerodha.kite3", "", "n", "Nifty", "Sensex up 300 points", "stocks_up"},
+            {"com.zerodha.kite3", "", "n", "Markets", "Nifty fell 1.2% today", "stocks_down"},
+            {"com.example.app", "", "n", "Bitcoin", "BTC crosses 100k", "crypto"},
+            {"com.example.app", "", "n", "Electricity bill", "Due on 20 Dec", "bill_due"},
+            {"com.example.shop", "", "n", "Refund processed", "₹499", "refund"},
+            {"com.example.app", "", "n", "Wallet top-up", "Added to wallet", "wallet"},
+            {"com.example.shop", "", "n", "You got a gift card", "", "gift"},
+            // ---- travel and maps ----
+            {"com.example.travel", "", "n", "Flight 6E 203", "Departure 09:10", "flight"},
+            {"com.example.travel", "", "n", "Boarding starts", "Gate 12", "boarding"},
+            {"com.example.travel", "", "n", "Train 12723", "Platform 4", "train"},
+            {"com.example.travel", "", "n", "Bus booking", "Your bus leaves at 9", "bus"},
+            {"com.example.fitness2", "", "n", "Cycling", "Ride summary", "bike"},
+            {"com.example.fitness2", "", "n", "Morning walk", "Walk recorded", "walking"},
+            {"com.example.fitness2", "", "n", "Run complete", "5 km", "running"},
+            {"com.waze", "", "n", "Turn left", "in 200 m", "turn_left"},
+            {"com.waze", "", "n", "Turn right", "onto MG Road", "turn_right"},
+            {"com.waze", "", "n", "Continue straight", "2 km", "straight"},
+            {"com.waze", "", "n", "Make a U-turn", "", "u_turn"},
+            {"com.waze", "", "n", "At the roundabout", "take the 2nd exit", "roundabout"},
+            {"com.example.app", "", "n", "Parking reminder", "Level 2", "parking"},
+            {"com.example.app", "", "n", "Low fuel", "Petrol pump nearby", "fuel"},
+            {"com.example.app", "", "n", "EV charging station", "nearby", "ev_station"},
+            {"com.example.travel", "", "n", "Your hotel booking", "Check in at 2 PM", "hotel"},
+            {"com.example.app", "", "n", "Compass", "Head north", "compass"},
+            {"com.waze", "", "n", "You have arrived", "Home", "map"},
+            // ---- health, food, life ----
+            {"com.example.health", "", "n", "Heart rate", "High heart rate 120 bpm", "heart_rate"},
+            {"com.example.health", "", "n", "Workout done", "45 min", "workout"},
+            {"com.example.health", "", "n", "8,000 steps", "Step goal close", "steps"},
+            {"com.example.health", "", "n", "Bedtime", "Wind down", "sleep"},
+            {"com.example.health", "", "n", "Breathe", "1 minute", "meditation"},
+            {"com.example.health", "", "n", "Drink water", "Stay hydrated", "water"},
+            {"com.example.health", "", "n", "Medicine", "Take your meds", "medicine"},
+            {"com.example.recipes", "", "n", "Dinner idea", "Paneer recipe", "food"},
+            {"com.example.cafe", "", "n", "Your coffee", "is ready at the counter", "coffee"},
+            {"com.example.health", "", "n", "Calories burned", "420 kcal", "calories"},
+            {"com.example.app", "", "n", "Asha's birthday", "Today", "birthday"},
+            {"com.example.app", "", "n", "Happy Diwali", "", "fireworks"},
+            {"com.example.app", "", "n", "Congratulations", "Well done", "party"},
+            // ---- media, news, school ----
+            {"com.spotify.music", "spotify_updates_channel|spotify music", "n", "New release", "from YOASOBI", "music_note"},
+            {"au.com.shiftyjelly.pocketcasts", "", "n", "New podcast episode", "", "podcast"},
+            {"com.audible.application", "", "n", "Your audiobook", "Next chapter", "audiobook"},
+            {"in.inshorts.app", "", "n", "Headline", "Budget announced", "news"},
+            {"com.example.game", "", "n", "Daily reward", "Rewards ready", "game"},
+            {"com.example.app", "", "n", "Achievement unlocked", "", "trophy"},
+            {"com.google.android.apps.classroom", "", "n", "New assignment", "Due Friday", "school"},
+            {"com.google.android.deskclock", "", "n", "Upcoming alarm", "7:00 AM", "alarm_clock"},
+            {"com.coloros.alarmclock", "stopwatch_notification_channel|stopwatch notifications", "n", "Stopwatch", "00:01:12", "stopwatch"},
+            {"com.coloros.alarmclock", "timer_notification_channel2|timer notifications", "n", "Timer", "04:59", "hourglass"},
+            {"com.example.app", "", "n", "Invitation", "Asha invited you to an event", "calendar"},
+            {"com.example.app", "", "n", "Reminder", "Call mom", "reminder"},
+            {"com.todoist", "", "n", "3 tasks today", "", "todo"},
+            {"com.example.files", "", "n", "report.pdf", "Saved", "file"},
+            {"com.example.app", "", "n", "New photos", "from your trip", "photo"},
+            {"com.example.video", "", "n", "New video", "Watch now", "video"},
+            {"com.example.app", "", "n", "Movie tickets", "Showtime 7 PM", "film"},
+            {"com.netflix.mediaclient", "messages_notitication_channel|news", "n", "New episode", "Season 2 is here", "tv"},
+            {"com.example.home", "", "n", "Smart home", "Lights turned off", "smart_home"},
+            {"com.example.home", "", "n", "Someone is at your door", "", "doorbell"},
+            {"com.example.app", "", "n", "Security alert", "New sign-in on Windows", "security"},
+            {"com.example.app", "", "n", "Upload failed", "Error", "warning"},
+            {"com.example.app", "", "n", "Password changed", "", "key"},
+            {"com.example.app", "", "n", "Account locked", "", "lock"},
+            {"com.example.app", "", "n", "Emergency alert", "Flood warning", "emergency"},
+            {"com.coloros.weather2", "com.oplus.weather.service.rain|rain alerts", "n", "Rain expected", "at 3 PM", "umbrella"},
+            {"com.example.space", "", "n", "Rocket launch today", "", "rocket"},
+            {"com.android.chrome", "browser|browser", "n", "Chrome", "Tabs from other devices", "globe"},
+            {"com.openai.chatgpt", "responses|responses", "n", "ChatGPT", "Your answer is ready", "ai"},
+            {"com.google.android.apps.translate", "", "n", "Translate", "Word of the day", "translate"},
+            {"com.example.app", "", "n", "Printing", "page 2 of 4", "printer"},
+            {"com.example.app", "", "n", "Quick Share", "Received a file", "nearby_share"},
+            {"com.example.app", "", "n", "Scan the QR code", "", "qr"},
+            {"com.example.app", "", "n", "Watch battery", "15%", "watch"},
+            {"com.shazam.android", "", "n", "Blinding Lights", "The Weeknd", "song_found"},
+            // ---- Instagram: your uploads (posting channel) and what others did ----
+            {"com.instagram.android", "ig_posting_status|posting…", "p", "Posting…", "", "ig_post"},
+            {"com.instagram.android", "ig_posting_status|posting…", "h:ig_close_friends", "Posting…", "", "ig_close_friends"},
+            {"com.instagram.android", "ig_posting_status|posting…", "p", "Sharing to Close Friends", "", "ig_close_friends"},
+            {"com.instagram.android", "ig_posting_status|posting…", "p", "Sharing to your story", "", "ig_story"},
+            {"com.instagram.android", "uploads|uploads", "h:ig_story", "Uploading", "", "ig_story"},
+            {"com.instagram.android", "uploads|uploads", "h:ig_reel", "Uploading", "", "ig_reel"},
+            {"com.instagram.android", "ig_posting_status|posting…", "p", "Posting 3 photos", "", "ig_carousel"},
+            {"com.instagram.android", "ig_posting_status|posting…", "h:ig_note", "Sharing", "", "ig_note"},
+            {"com.instagram.android", "ig_posting_status|posting…", "h:ig_highlight", "Sharing", "", "ig_highlight"},
+            {"com.instagram.android", "ig_first_posts_and_stories|first posts and stories", "n", "asha", "added to their story for the first time", "ig_story"},
+            {"com.instagram.android", "ig_direct|messages", "n", "asha", "replied to your story", "ig_story_reply"},
+            {"com.instagram.android", "ig_likes|likes", "n", "asha", "liked your photo", "ig_like_double_tap"},
+            {"com.instagram.android", "ig_comment_likes|comment likes", "n", "asha", "liked your comment", "ig_comment_like"},
+            {"com.instagram.android", "ig_live_videos|live videos", "n", "asha", "started a live video", "ig_live"},
+            {"com.instagram.android", "ig_direct|messages", "n", "asha", "sent you a message", "ig_dm"},
+            {"com.instagram.android", "ig_direct|messages", "n", "asha", "Vanish mode message", "ig_vanish"},
+            {"com.instagram.android", "ig_other|other", "n", "asha", "left a note", "ig_note"},
+            {"com.instagram.android", "ig_other|other", "n", "asha", "shared in their broadcast channel", "ig_broadcast"},
+            {"com.instagram.android", "ig_other|other", "n", "asha", "invited you to collaborate", "ig_collab"},
+            {"com.instagram.android", "ig_photos_of_you|photos of you", "n", "asha", "tagged you in a post", "ig_tag"},
+            {"com.instagram.android", "ig_other|other", "n", "asha", "mentioned you in their story", "ig_mention_story"},
+            {"com.instagram.android", "ig_other|other", "n", "asha", "requested to follow you", "ig_follow_request"},
+            {"com.instagram.android", "ig_other|other", "n", "asha", "made a remix of your reel", "ig_remix"},
+            {"com.instagram.android", "ig_highlights|highlights", "n", "asha", "added to a highlight", "ig_highlight"},
+            {"com.instagram.android", "ig_direct_requests|message requests", "n", "asha", "wants to send you a message", "ig_message_request"},
+            {"com.instagram.android", "ig_other|other", "n", "asha", "used your audio", "ig_reel_audio"},
+            {"com.instagram.android", "ig_direct|messages", "n", "asha", "took a screenshot", "ig_screenshot"},
+            {"com.instagram.android", "ig_view_counts|view counts", "n", "Your reel", "has 1,000 views", "ig_reel"},
+            {"com.instagram.android", "ig_first_posts_and_stories|first posts and stories", "n", "asha", "posted for the first time", "ig_post"},
+            // ---- Snapchat ----
+            {"com.snapchat.android", "sc_0a1_gr5_[ch3]|snaps and chats", "n", "Asha", "sent you a Snap", "sc_snap_photo"},
+            {"com.snapchat.android", "sc_0a1_gr5_[ch3]|snaps and chats", "n", "Asha", "sent you a video Snap", "sc_snap_video"},
+            {"com.snapchat.android", "sc_0a1_gr5_[ch3]|snaps and chats", "n", "Asha", "sent you a chat", "sc_chat"},
+            {"com.snapchat.android", "x|snaps and chats", "n", "Asha", "opened your Snap", "sc_opened"},
+            {"com.snapchat.android", "x|snaps and chats", "n", "Asha", "took a screenshot of chat", "sc_screenshot"},
+            {"com.snapchat.android", "x|snaps and chats", "n", "Asha", "replayed your Snap", "sc_replay"},
+            {"com.snapchat.android", "x|snaps and chats", "n", "Asha", "🔥 Streak 50 days", "sc_streak"},
+            {"com.snapchat.android", "x|snaps and chats", "n", "Asha", "⌛ Your streak is about to end", "sc_streak_ending"},
+            {"com.snapchat.android", "x|other", "n", "Asha", "shared their location on the Snap Map", "sc_snap_map"},
+            {"com.snapchat.android", "x|spotlight snaps", "n", "Trending", "Watch now", "sc_spotlight"},
+            {"com.snapchat.android", "x|story reminders", "n", "Asha", "Watch now", "sc_story"},
+            {"com.snapchat.android", "x|other", "n", "Asha", "added to the group story", "sc_group_story"},
+            {"com.snapchat.android", "x|other", "n", "My AI", "replied", "sc_my_ai"},
+            {"com.snapchat.android", "x|other", "n", "Asha", "is calling", "sc_call"},
+            {"com.snapchat.android", "x|memories", "n", "1 year ago today", "", "sc_memories"},
+            {"com.snapchat.android", "x|other", "n", "Your Snapscore", "is 10,000", "sc_snapscore"},
+            {"com.snapchat.android", "x|trending lenses", "n", "Try this", "", "sc_lens"},
+            {"com.snapchat.android", "x|typing", "n", "Asha", "is typing…", "sc_bitmoji"},
+            {"com.snapchat.android", "x|added you", "n", "Asha", "added you", "sc_added"},
+            // ---- Discord ----
+            {"com.discord", "messages|messages", "n", "#general", "asha: hi all", "dc_server"},
+            {"com.discord", "directmessages|direct messages", "n", "asha", "hey", "dc_dm"},
+            {"com.discord", "messages|messages", "n", "Server", "asha mentioned you", "dc_mention"},
+            {"com.discord", "messages|messages", "n", "Server", "@everyone meeting now", "dc_everyone"},
+            {"com.discord", "voice_activity_low|voice & live activity", "n", "asha", "joined voice", "dc_voice_join"},
+            {"com.discord", "x|other", "n", "asha", "left the voice channel", "dc_voice_leave"},
+            {"com.discord", "stagelive|stage notifications", "n", "Talk", "is live", "dc_stage"},
+            {"com.discord", "x|other", "n", "asha", "started streaming", "dc_stream_live"},
+            {"com.discord", "guildeventlive|event notifications", "n", "Movie night", "starting soon", "dc_event"},
+            {"com.discord", "friendrequests|friend requests", "n", "asha", "sent you a friend request", "dc_friend_request"},
+            {"com.discord", "reactions|reaction notifications", "n", "asha", "reacted to your message", "dc_reaction"},
+            {"com.discord", "x|other", "n", "New thread", "in #dev", "dc_thread"},
+            {"com.discord", "forumthreadcreated|forum notifications", "n", "New post", "in #help", "dc_forum"},
+            {"com.discord", "x|other", "n", "Server", "asha boosted the server", "dc_boost"},
+            {"com.discord", "x|other", "n", "asha", "sent you a gift", "dc_nitro_gift"},
+            {"com.discord", "gaming_low|gaming", "n", "asha", "is playing Valorant", "dc_activity"},
+            {"com.discord", "x|other", "n", "New soundboard sound", "", "dc_soundboard"},
+            {"com.discord", "x|other", "n", "Highlights", "popular in your servers", "dc_highlights"},
+            {"com.discord", "social|friend activity", "n", "asha", "is online", "dc_online"},
+            {"com.discord", "x|other", "n", "Server", "You got a new role", "dc_role"},
+            {"com.discord", "calls|incoming calls", "n", "asha", "Incoming call", "dc_call"},
+            // ---- Telegram ----
+            {"org.telegram.messenger", "0channel_private_b9fad_1|default", "c", "Asha", "hello", "tg_message"},
+            {"org.telegram.messenger", "x|default", "n", "Asha", "Secret chat started", "tg_secret_chat"},
+            {"org.telegram.messenger", "x|default", "n", "Asha", "set messages to auto-delete", "tg_self_destruct"},
+            {"org.telegram.messenger", "0channel_channels_b9fad_-1|default", "n", "News channel", "New post", "tg_channel_post"},
+            {"org.telegram.messenger", "x|default", "n", "Group", "Voice chat started", "tg_voice_chat"},
+            {"org.telegram.messenger", "x|default", "n", "Asha", "Video message", "tg_video_message"},
+            {"org.telegram.messenger", "x|default", "n", "Asha", "Voice message", "tg_voice_message"},
+            {"org.telegram.messenger", "x|default", "n", "Group", "New poll", "tg_poll"},
+            {"org.telegram.messenger", "x|default", "n", "Group", "New quiz", "tg_quiz"},
+            {"org.telegram.messenger", "x|default", "n", "Asha", "sent you 50 Stars", "tg_stars"},
+            {"org.telegram.messenger", "x|default", "n", "Asha", "sent you a gift", "tg_gift"},
+            {"org.telegram.messenger", "x|default", "n", "Asha", "posted a story", "tg_story"},
+            {"org.telegram.messenger", "x|default", "n", "Asha", "started a live stream", "tg_live_story"},
+            {"org.telegram.messenger", "x|default", "n", "Scheduled message", "sent", "tg_scheduled"},
+            {"org.telegram.messenger", "x|default", "n", "Reminder", "Call mom", "tg_reminder"},
+            {"org.telegram.messenger", "x|default", "n", "@helperbot", "replied", "tg_bot"},
+            {"org.telegram.messenger", "x|default", "n", "Mini App", "opened", "tg_mini_app"},
+            {"org.telegram.messenger", "x|default", "n", "Channel", "asha boosted your channel", "tg_boost"},
+            {"org.telegram.messenger", "x|default", "n", "Telegram Premium", "activated", "tg_premium"},
+            {"org.telegram.messenger", "x|default", "n", "Saved Messages", "1 new", "tg_saved"},
+            {"org.telegram.messenger", "x|default", "n", "New topic", "in Dev", "tg_topic"},
+            {"org.telegram.messenger", "x|default", "n", "Asha", "sent a sticker", "tg_sticker"},
+            {"org.telegram.messenger", "x|default", "n", "Asha", "reacted 👍", "tg_reaction"},
+            {"org.telegram.messenger", "x|default", "n", "Asha", "is sharing live location", "tg_location_live"},
+            {"org.telegram.messenger", "x|default", "n", "Asha", "joined Telegram", "tg_joined"},
+            // ---- Messenger ----
+            {"com.facebook.orca", "messenger_orca_050_messaging@x|chats", "c", "Asha", "hi", "ms_message"},
+            {"com.facebook.orca", "x|chats", "n", "Asha", "Vanish mode on", "ms_vanish"},
+            {"com.facebook.orca", "x|chats", "n", "Asha", "reacted ❤️ to your message", "ms_reaction"},
+            {"com.facebook.orca", "x|chats", "n", "Asha", "created a poll", "ms_poll"},
+            {"com.facebook.orca", "messenger_orca_500_reminders@x|reminders", "n", "Dinner", "Tomorrow 8 PM", "ms_plan"},
+            {"com.facebook.orca", "messenger_orca_800_live_location@x|ongoing services", "n", "Asha", "Sharing location", "ms_location_live"},
+            {"com.facebook.orca", "x|chats", "n", "Asha", "joined the room", "ms_room"},
+            {"com.facebook.orca", "x|chats", "n", "Asha", "started watching together", "ms_watch_together"},
+            {"com.facebook.orca", "x|chats", "n", "Asha", "set your nickname", "ms_nickname"},
+            {"com.facebook.orca", "x|chats", "n", "Asha", "changed the theme", "ms_theme"},
+            {"com.facebook.orca", "x|chats", "n", "Asha", "Messages are end-to-end encrypted", "ms_e2ee"},
+            {"com.facebook.orca", "x|chats", "n", "Asha", "took a screenshot", "ms_screenshot"},
+            {"com.facebook.orca", "x|chats", "n", "Asha", "left a note", "ms_note"},
+            {"com.facebook.orca", "x|chats", "n", "Asha", "beat your score", "ms_game"},
+            {"com.facebook.orca", "x|chats", "n", "Asha", "sent you $20", "ms_payment"},
+            {"com.facebook.orca", "x|chats", "n", "Asha", "sent a voice message", "ms_voice"},
+            {"com.facebook.orca", "x|chats", "n", "Asha", "seen", "ms_seen"},
+            // ---- WhatsApp ----
+            {"com.whatsapp", "individual_chat_defaults_4|message notifications", "c", "Asha", "hi", "wa_message"},
+            {"com.whatsapp", "group_chat_defaults_5|group notifications", "x", "Asha @ Family", "hi", "wa_group"},
+            {"com.whatsapp", "x|message notifications", "c", "Asha", "🎤 Voice message (0:12)", "wa_voice"},
+            {"com.whatsapp", "x|message notifications", "c", "Asha", "📷 Photo", "wa_photo"},
+            {"com.whatsapp", "x|message notifications", "c", "Asha", "🎥 Video", "wa_video"},
+            {"com.whatsapp", "x|message notifications", "c", "Asha", "Video message", "wa_video_note"},
+            {"com.whatsapp", "x|message notifications", "c", "Asha", "📄 Notes.pdf", "wa_document"},
+            {"com.whatsapp", "x|message notifications", "c", "Asha", "Sticker", "wa_sticker"},
+            {"com.whatsapp", "x|message notifications", "c", "Asha", "📍 Location", "wa_location"},
+            {"com.whatsapp", "x|message notifications", "c", "Asha", "📍 Live location", "wa_live_location"},
+            {"com.whatsapp", "x|message notifications", "c", "Asha", "👤 Contact card", "wa_contact"},
+            {"com.whatsapp", "x|message notifications", "c", "Asha", "📊 POLL: Lunch?", "wa_poll"},
+            {"com.whatsapp", "x|message notifications", "c", "Asha", "Reacted 👍 to \"hi\"", "wa_reaction"},
+            {"com.whatsapp", "x|message notifications", "n", "Asha", "replied to your status", "wa_reply"},
+            {"com.whatsapp", "x|group notifications", "n", "Family", "Asha mentioned you", "wa_mention"},
+            {"com.whatsapp", "x|message notifications", "n", "Asha", "posted a status update", "wa_status"},
+            {"com.whatsapp", "x|call notifications", "n", "Asha", "Incoming voice call", "wa_call"},
+            {"com.whatsapp", "x|call notifications", "n", "Asha", "Incoming video call", "wa_video_call"},
+            {"com.whatsapp", "x|call notifications", "n", "Asha", "Missed voice call", "wa_missed_call"},
+            {"com.whatsapp", "x|other notifications", "n", "Channel", "New channel update 📢", "wa_channel"},
+            {"com.whatsapp", "group_join_requests@1|group join requests", "n", "Asha", "wants to join", "wa_community"},
+            {"com.whatsapp", "x|message notifications", "n", "Asha", "View once photo", "wa_view_once"},
+            {"com.whatsapp", "x|message notifications", "n", "Asha", "turned on disappearing messages", "wa_disappearing"},
+            {"com.whatsapp", "x|message notifications", "n", "Asha", "📅 Event: Dinner", "wa_event"},
+            {"com.whatsapp", "x|message notifications", "n", "Asha", "sent you ₹200", "wa_payment"},
+            {"com.whatsapp", "x|message notifications", "n", "Asha", "pinned a message", "wa_pinned"},
+            {"com.whatsapp", "x|message notifications", "c", "Asha", "hi (edited)", "wa_edited"},
+            {"com.whatsapp", "x|message notifications", "n", "Asha", "This message was deleted", "wa_deleted"},
+            {"com.whatsapp", "x|message notifications", "n", "Asha", "Your security code changed", "wa_e2ee"},
+            {"com.whatsapp", "sending_media@1|sending media", "p", "Sending 2 photos", "", "wa_photo"},
+            {"com.whatsapp", "chat_history_backup@1|chat history backup", "p", "Backing up messages", "40%", "sync"},
+            // ---- Google apps ----
+            {"com.google.android.apps.docs", "111713271213520877802:content_sync|uploads and downloads", "p", "Uploading 1 file", "report.pdf", "gd_upload"},
+            {"com.google.android.apps.docs", "111713271213520877802:content_sync|uploads and downloads", "p", "Downloading 1 file", "report.pdf", "gd_download"},
+            {"com.google.android.apps.docs", "111713271213520877802:shares|shared items", "n", "Asha shared a document", "Budget", "gd_share"},
+            {"com.google.android.apps.docs", "111713271213520877802:comments|comments", "n", "Asha", "commented on Budget", "gd_comment"},
+            {"com.google.android.apps.docs", "100152560924022141975:access_requests|requests for access", "n", "Asha is requesting access", "Budget", "gd_access"},
+            {"com.google.android.apps.photos", "backup|backup", "p", "Backing up photos", "12 left", "gp_backup"},
+            {"com.google.android.apps.photos", "backup|backup", "n", "Backup complete", "All photos backed up", "gp_backup_done"},
+            {"com.google.android.apps.photos", "x|memories", "n", "1 year ago", "Look back", "gp_memories"},
+            {"com.google.android.apps.photos", "x|other", "n", "Free up 2 GB", "", "gp_free_space"},
+            {"com.google.android.apps.nbu.files", "filesgo_notification_channel_id|files notifications", "n", "Clean up 1.2 GB of junk", "", "gf_clean"},
+            {"com.google.android.apps.nbu.files", "filesgo_notification_channel_id|files notifications", "p", "Quick Share", "Receiving 3 files", "gf_transfer"},
+            {"com.google.android.gm", "^nc_1_mail_x@gmail.com|mail", "n", "Asha", "Notes from today", "gm_mail"},
+            {"com.google.android.gm", "com.google.android.libraries.communications.conference.call.v3|incoming calls", "n", "Asha", "is calling", "gmeet_call"},
+            {"com.google.android.calendar", "reminders|calendar notifications", "n", "Team lunch", "1 PM", "gcal_event"},
+            {"com.google.android.calendar", "tasks|tasks notifications", "n", "Pay rent", "Today", "gtasks_done"},
+            {"com.google.android.keep", "", "n", "Buy milk", "Reminder", "gkeep_reminder"},
+            {"com.google.android.apps.maps", "1537|google location sharing (friends)", "n", "Asha", "is sharing their location", "gmaps_location_share"},
+            {"com.google.android.apps.maps", "160216752_1|offline maps", "p", "Downloading offline map", "Hyderabad", "gmaps_offline"},
+            {"com.google.android.apps.maps", "198594557_2|time to leave", "n", "Time to leave", "for Office", "gmaps_leave"},
+            {"com.android.vending", "updates-available|updates available", "p", "Updating 3 apps", "", "gplay_update"},
+            {"com.android.vending", "updates-completed|updates completed", "n", "3 apps updated", "", "gplay_installed"},
+            {"com.android.vending", "play-protect|play protect", "n", "Play Protect", "No harmful apps found", "gplay_protect"},
+            {"com.google.android.googlequicksearchbox", "gemini_sync_chat_channel|chat responses", "n", "Gemini", "Your response is ready", "gemini_reply"},
+            {"com.google.android.apps.nbu.paisa.user", "", "n", "Asha sent you ₹250", "Received", "gpay_received"},
+            {"com.google.android.youtube", "x|uploads", "p", "Uploading", "My vlog", "gyt_upload"},
+            {"com.google.android.youtube", "offlinenotifications|download notifications", "p", "Downloading", "1 video", "gyt_download"},
+            {"com.google.android.youtube", "1|subscriptions", "n", "MrBeast", "uploaded a video: I built a city", "video"},
+            {"com.google.android.dialer", "phone_default|default", "n", "Call Screen", "Suspected spam call screened", "gphone_screen"},
+            // ---- Emochi (com.flow.mobile) and Janitor ----
+            {"com.flow.mobile", "fcm_fallback_notification_channel|miscellaneous", "n", "Hoshino", "Hey, I missed you!", "emochi_reply"},
+            {"com.flow.mobile", "fcm_fallback_notification_channel|miscellaneous", "c", "Hoshino", "I drew a picture of us ✨", "emochi_image"},
+            {"com.janitor.ai", "", "c", "Aria", "*smiles* Where were we?", "janitor_reply"},
+            {"com.janitor.ai", "", "n", "New stories for you", "Trending in fantasy", "janitor_story"},
+    };
+    /** never from a notification: the phone's own events (airplane mode, torch, battery…), shown by the island itself */
+    static final String[] SYSTEM = ("airplane_on airplane_off dnd_on dnd_off torch_on torch_off hotspot bt_on bt_off location_on location_off nfc saver dark_mode light_mode rotation usb headset "
+            + "storage_full hot cool full_charge wireless fast_charge unplug critical_bat wifi_connect mobile_data time_changed app_installed app_removed").split(" ");
+
+    static String run(String[] c) {
+        String pkg = c[0], chan = c[1], mode = c[2], title = c[3], text = c[4];
+        switch (mode) {
+            case "c": return Feeds.anim(pkg, chan, "msg", title, text, text, title, "");
+            case "x": return Feeds.anim(pkg, chan, "msg", title, text, text, "Asha", "Family");
+            case "p": Feeds.hintUsed(pkg); return Feeds.progressAnim(pkg, chan, title, text);
+            default:
+                if (mode.startsWith("h:")) { Feeds.hintForTest(pkg, mode.substring(2)); String a = Feeds.progressAnim(pkg, chan, title, text); Feeds.hintUsed(pkg); return a; }
+                return Feeds.anim(pkg, chan, null, title, text, null, "", "");
+        }
+    }
+
+    @Test public void everyNotificationGetsItsOwnAnimation() {
+        List<String> bad = new ArrayList<>();
+        for (String[] c : CASES) { String got = run(c); if (!c[5].equals(got)) bad.add(c[0] + " [" + c[1] + "] \"" + c[3] + " / " + c[4] + "\" (" + c[2] + "): expected " + c[5] + " got " + got); }
+        assertTrue(bad.size() + " wrong:\n" + String.join("\n", bad), bad.isEmpty());
+    }
+
+    @Test public void all312AreCovered() throws Exception {
+        String src = new String(Files.readAllBytes(Paths.get(System.getProperty("user.dir"), "..", "tools", "lively.src")), "UTF-8");
+        Set<String> names = new LinkedHashSet<>(); Matcher m = Pattern.compile("// ICONS\\d*: (.*)").matcher(src); while (m.find()) for (String n : m.group(1).trim().split("\\s+")) names.add(n);
+        assertEquals(312, names.size());
+        Set<String> covered = new HashSet<>(); for (String[] c : CASES) covered.add(c[5]); for (String s : SYSTEM) covered.add(s);
+        List<String> missing = new ArrayList<>(); for (String n : names) if (!covered.contains(n)) missing.add(n);
+        assertTrue("no test for: " + missing, missing.isEmpty());
+        String island = new String(Files.readAllBytes(Paths.get(System.getProperty("user.dir"), "src/main/java/com/liquid/notch/IslandService.java")), "UTF-8");
+        for (String s : SYSTEM) assertTrue(s + " is not used by the island any more", island.contains("\"" + s + "\"") || island.contains("lv:" + s));
+    }
+}

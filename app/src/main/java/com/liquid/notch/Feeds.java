@@ -16,6 +16,28 @@ final class Feeds {
         long fetched;
     }
 
+    /** your phone's own weather app (ColorOS / OxygenOS / realme, Xiaomi, Samsung, vivo, Honor / Huawei, Motorola, ASUS, Pixel's "At a glance") */
+    static final java.util.regex.Pattern WEATHER_APP = java.util.regex.Pattern.compile("^(com\\.coloros\\.weather2?|com\\.oplus\\.weather\\d?|net\\.oneplus\\.weather|com\\.oneplus\\.weather|com\\.miui\\.weather2|com\\.sec\\.android\\.daemonapp|com\\.vivo\\.weather|com\\.huawei\\.android\\.totemweather|com\\.hihonor\\.android\\.totemweather|com\\.motorola\\.timeweatherwidget|com\\.asus\\.weathertime|com\\.google\\.android\\.apps\\.weather|com\\.transsion\\.weather|com\\.realme\\.weather)$");
+    private static final String[][] SKY_WORDS = {{"thunder|storm|lightning", "95"}, {"snow|sleet|blizzard|flurr", "71"}, {"drizzle", "51"}, {"shower", "80"}, {"rain|wet", "61"},
+            {"fog|mist|haze|smog|smoke|dust", "45"}, {"overcast", "3"}, {"partly|mostly sunny|few clouds|scattered clouds|intervals", "2"}, {"cloud", "3"}, {"clear|sunny|fair|fine", "0"}};
+    /** "28°  Partly cloudy  ·  H:31° L:24°  ·  Hyderabad" from a weather app's notification; null when it holds no temperature */
+    static Weather weatherFromText(String title, String text) {
+        String all = ((title == null ? "" : title) + "  " + (text == null ? "" : text)).replace('\u00a0', ' ');
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(-?\\d{1,3})\\s?°\\s?([CF])?").matcher(all);
+        if (!m.find()) return null;
+        Weather w = new Weather(); w.temp = Double.parseDouble(m.group(1)); w.feels = w.temp; w.hi = Double.NaN; w.lo = Double.NaN;
+        java.util.regex.Matcher hl = java.util.regex.Pattern.compile("(?i)(?:h:?|high:?|max:?)\\s?(-?\\d{1,3})°.{0,6}?(?:l:?|low:?|min:?)\\s?(-?\\d{1,3})°|(-?\\d{1,3})°\\s?/\\s?(-?\\d{1,3})°").matcher(all);
+        if (hl.find()) { String a = hl.group(1) != null ? hl.group(1) : hl.group(3), b = hl.group(2) != null ? hl.group(2) : hl.group(4); double x = Double.parseDouble(a), y = Double.parseDouble(b); w.hi = Math.max(x, y); w.lo = Math.min(x, y); }
+        String lc = all.toLowerCase(Locale.US); w.code = 2;
+        for (String[] k : SKY_WORDS) if (java.util.regex.Pattern.compile(k[0]).matcher(lc).find()) { w.code = Integer.parseInt(k[1]); break; }
+        int hr = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY); w.day = hr >= 6 && hr < 19;
+        java.util.regex.Matcher hum = java.util.regex.Pattern.compile("(?i)humidity\\D{0,4}(\\d{1,3})\\s?%").matcher(all); if (hum.find()) w.humidity = Integer.parseInt(hum.group(1));
+        String place = title == null ? "" : title.replaceAll("-?\\d{1,3}\\s?°\\s?[CF]?", "").replaceAll("[·|,]+", " ").trim();
+        w.place = place.length() > 1 && place.length() < 32 && !place.toLowerCase(Locale.US).matches(".*(cloud|rain|sun|clear|storm|fog|haze|snow|shower|drizzle|wind|weather).*") ? place : "";
+        w.fetched = System.currentTimeMillis();
+        return w;
+    }
+
     static String weatherUrl(double lat, double lon, boolean fahrenheit) {
         return String.format(Locale.US, "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
                 + "&current=temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,wind_speed_10m"
@@ -243,19 +265,25 @@ final class Feeds {
             {"liked your|likes your|liked a|reacted to your|loved your", "like"}, {"started following|followed you|new follower|follow request", "follow"},
             {"commented|replied to your|new comment", "comment"}, {"mentioned you|tagged you", "mention"}, {"is live|went live|started a live|live now|is streaming", "live"},
             {"story\\b|stories", "story"}, {"shared a|shared your|sent you a reel|sent a reel|sent you a post", "share"}, {"reacted", "reaction"}, {"is typing", "typing"},
-            {"meeting|zoom\\b|google meet|webinar|standup|stand-up", "meeting"}, {"events?\\b|calendar|invited you|invitation", "calendar"}, {"reminder|remind\\b", "reminder"},
+            {"meeting (at|in|room|starts?|starting|invite|request|reminder|today|tomorrow|now|moved|rescheduled|cancel\\w*)|invited you to a meeting|join (the )?meeting|zoom\\b|google meet|webinar|standup|stand-up", "meeting"}, {"events?\\b|calendar|invited you|invitation", "calendar"}, {"reminder|remind\\b", "reminder"},
             {"tasks?\\b|to-do|todo|checklist", "todo"}, {"alarm", "alarm_clock"}, {"timer\\b", "hourglass"}, {"stopwatch", "stopwatch"},
+            {"(upload|download)\\w* (failed|error)|couldn.t (upload|download)|failed to (upload|download)", "warning"}, {"downloading|download (complete|finished|paused)|downloaded\\b|saving to downloads", "download"}, {"uploading|upload (complete|finished)|uploaded\\b(?! (a|an|\\d+|new) (video|photo|post|reel|short|story))", "upload"},
             {"backup|backed up|sync\\b|synced|syncing|uploaded to drive", "sync"}, {"system update|software update|security update", "system_update"}, {"update available|new version", "app_updated"},
             {"new sign-in|new login|signed in|new device|security alert|suspicious|unusual activity", "security"}, {"password|passkey", "key"}, {"locked\\b|app lock|screen lock|vault\\b|account (is |has been )?locked", "lock"}, {"\\d+ new notifications|new notifications|unread notifications", "bell_badge"},
             {"earthquake|emergency|flood|cyclone|tsunami|amber alert", "emergency"}, {"warning|failed\\b|error\\b", "warning"}, {"rain\\b|raining|rainfall|rainy|storm\\b|thunderstorm|umbrella", "umbrella"},
             {"screenshot", "screenshot"}, {"printing|printer|print job", "printer"}, {"quick share|nearby share|airdrop|received a file", "nearby_share"},
-            {"memories|new photos|photos?\\b|album", "photo"}, {"movie|cinema|showtime|multiplex|imax\\b|film\\b", "film"}, {"new season|season \\d|new episode|episode\\b|now streaming|tv show|on tv\\b", "tv"}, {"new video|uploaded a video|premiere|watch now", "video"}, {"podcast", "podcast"}, {"audiobook|chapter\\b", "audiobook"},
+            {"memories|new photos|photos?\\b|album", "photo"}, {"movie|cinema|showtime|multiplex|imax\\b|film\\b", "film"}, {"podcast", "podcast"}, {"new season|season \\d|new episode|episode\\b|now streaming|tv show|on tv\\b", "tv"}, {"new video|uploaded a video|premiere|watch now", "video"}, {"audiobook|chapter\\b", "audiobook"},
             {"breaking news|breaking:|news\\b|headline", "news"}, {"level up|leveled up|levelled up|new level|rewards? (unlocked|earned|ready)|daily reward|game\\b|games\\b|tournament|match found", "game"}, {"won\\b|winner|achievement|trophy|badge\\b", "trophy"},
             {"class\\b|assignment|homework|exams?\\b|lesson|course\\b|quiz\\b", "school"}, {"doorbell|someone is at|at your door", "doorbell"}, {"motion detected|camera detected|smart home|lights (on|off|turned)", "smart_home"},
             {"song (found|recognized|recognised|identified)|we found (the|your) song|is playing near you|tap to see lyrics", "song_found"}, {"translat", "translate"}, {"qr code|scan (the|this|to)\\b", "qr"}, {"watch battery|your watch", "watch"}, {"rocket|liftoff|launch (today|tonight|window)", "rocket"},
     };
     /** app kinds → animation, matched on the package name */
     private static final String[][] ANIM_APPS = {
+            {"com\\.google\\.android\\.gm$", "gm_mail"}, {"com\\.google\\.android\\.apps\\.docs", "gd_share"}, {"com\\.google\\.android\\.apps\\.photos", "gp_memories"},
+            {"com\\.google\\.android\\.apps\\.nbu\\.files", "gf_clean"}, {"com\\.google\\.android\\.apps\\.(meetings|tachyon)", "gmeet_call"}, {"com\\.google\\.android\\.calendar", "gcal_event"},
+            {"com\\.google\\.android\\.apps\\.tasks", "gtasks_done"}, {"com\\.google\\.android\\.keep", "gkeep_reminder"}, {"com\\.google\\.android\\.apps\\.maps", "map"},
+            {"com\\.android\\.vending", "gplay_update"}, {"com\\.google\\.android\\.apps\\.bard", "gemini_reply"}, {"com\\.google\\.android\\.apps\\.youtube\\.music", "music_note"},
+            {"com\\.google\\.android\\.youtube", "video"}, {"com\\.google\\.android\\.dialer", "contact"}, {"com\\.flow\\.mobile|emochi", "emochi_reply"}, {"com\\.janitor\\.ai|janitorai", "janitor_reply"},
             {"whatsapp", "wa_message"},
             {"whatsapp|telegram|messenger|orca|signal|thoughtcrime|messaging|mms|sms|discord|slack|teams|viber|line\\.android|kakao|wechat|tencent.mm|snapchat", "message"},
             {"gmail|outlook|mail|yahoo.mobile|protonmail|spark", "email"},
@@ -290,6 +318,36 @@ final class Feeds {
     };
     /** app-specific features (checked first for these apps): {package pattern, default, word pattern, animation, …} */
     private static final String[][] APP_FEATURES = {
+            {"com\\.google\\.android\\.apps\\.docs", "",
+                    "upload", "gd_upload", "download|saved offline|available offline|making available offline", "gd_download", "requested access|request(ed|s)? (to )?(access|edit)|wants (to )?(access|edit)|access request", "gd_access",
+                    "comment|mentioned you|assigned (you|to you)|replied", "gd_comment", "shared|invited you|added you", "gd_share"},
+            {"com\\.google\\.android\\.apps\\.photos", "",
+                    "backup complete|backed up|all (your )?(photos|items) (are )?(safely )?backed up|backup (is )?done", "gp_backup_done", "backing up|preparing backup|backup|uploading|uploaded", "gp_backup",
+                    "free up|storage|space", "gp_free_space", "shared (an? )?(album|photo)|shared with you|sent you|added to (a |the )?shared", "share",
+                    "memor|years? ago|on this day|highlight|cinematic|collage|animation|creation|rediscover|look back", "gp_memories"},
+            {"com\\.google\\.android\\.apps\\.nbu\\.files", "",
+                    "quick share|nearby|receiving|received \\d|sending|sent \\d|transfer", "gf_transfer", "junk|clean|free up|duplicate|large files|old screenshots|unused apps|memes", "gf_clean",
+                    "copying|moving|extract|compress|unzip", "file"},
+            {"com\\.google\\.android\\.calendar", "", "\\btasks?\\b|overdue|to-do", "gtasks_done"},
+            {"com\\.google\\.android\\.keep", "gkeep_reminder"},
+            {"com\\.google\\.android\\.apps\\.maps", "",
+                    "sharing (their |your )?(real-time )?location|location sharing|shared (their )?location|is sharing", "gmaps_location_share", "offline map|download(ing|ed)? (the )?(map|area)|map (is )?downloaded", "gmaps_offline",
+                    "time to leave|leave (by|now|in)\\b|commute|continue your trip|your trip", "gmaps_leave"},
+            {"com\\.android\\.vending", "",
+                    "play protect|harmful|was scanned|scanned|security", "gplay_protect", "installed|ready to use|update(d)? (complete|successfully)|updated \\d+ apps|apps? (were |was )?updated|successfully (installed|updated)", "gplay_installed",
+                    "updat|pending|installing|downloading|download", "gplay_update"},
+            {"com\\.google\\.android\\.(apps\\.nbu\\.paisa|apps\\.walletnfcrel)", "",
+                    "received|credited|sent you|got (₹|rs|\\$)|cashback|reward", "gpay_received", "paid|debited|sent (₹|rs|\\$)|payment (of|to)", "coin_out", "boarding pass|flight", "boarding"},
+            {"com\\.google\\.android\\.youtube$", "",
+                    "uploaded a (new )?(video|short)|new video|posted a (video|short)|premier", "video", "uploading|upload (complete|failed|paused)|processing|your (video|short) (is|was|has been) (uploaded|published|live)|finish(ed)? uploading", "gyt_upload",
+                    "downloading|download|offline|saved", "gyt_download", "is live|live now|streaming", "live", "commented|replied|comment", "comment"},
+            {"com\\.google\\.android\\.apps\\.youtube\\.music", "", "downloading|download|offline", "gyt_download"},
+            {"com\\.google\\.android\\.dialer", "", "call screen|screened|spam|suspected", "gphone_screen", "voicemail", "voicemail", "missed", "missed_call"},
+            {"com\\.google\\.android\\.googlequicksearchbox|com\\.google\\.android\\.apps\\.bard", "", "gemini|response|replied|answer|ready", "gemini_reply"},
+            {"com\\.flow\\.mobile|emochi", "emochi_reply",
+                    "image|picture|photo|selfie|\\bpics?\\b|drew|generated|art\\b", "emochi_image"},
+            {"com\\.janitor\\.ai|janitorai", "janitor_reply",
+                    "new (story|stories|character|bot|world|chapter)|trending|for you|recommended|check out|just (created|published|launched)|creators? you follow|popular", "janitor_story"},
             {"com\\.instagram\\.android", "ig_dm",
                     "took a screenshot|screenshot", "ig_screenshot", "vanish mode|vanish", "ig_vanish", "message request|wants to send you a message|requested to message", "ig_message_request",
                     "requested to follow|follow request", "ig_follow_request", "close friends", "ig_close_friends", "replied to your story|reacted to your story|liked your story", "ig_story_reply",
@@ -307,7 +365,7 @@ final class Feeds {
                     "added you|quick add|accepted your|friend request", "sc_added", "video snap|sent you a video", "sc_snap_video", "\\bsnaps?\\b", "sc_snap_photo", "chat|message|sent you", "sc_chat"},
             {"com\\.discord", "dc_dm",
                     "@everyone|@here", "dc_everyone", "friend request|accepted your friend|wants to be friends", "dc_friend_request", "\\bstage\\b", "dc_stage",
-                    "is live|go live|started streaming|is streaming|streaming", "dc_stream_live", "joined (the )?voice|in voice|voice channel|hopped in", "dc_voice_join", "left (the )?voice|disconnected", "dc_voice_leave",
+                    "is live|go live|started streaming|is streaming|streaming", "dc_stream_live", "left (the )?voice|disconnected", "dc_voice_leave", "joined (the )?voice|in voice|voice channel|hopped in", "dc_voice_join",
                     "incoming call|is calling|calling you|started a call", "dc_call", "\\bevent\\b|starting soon|is starting|scheduled", "dc_event", "reacted|reaction", "dc_reaction",
                     "\\bthread\\b|threads", "dc_thread", "forum|new post", "dc_forum", "boost", "dc_boost", "nitro|sent you a gift|gift", "dc_nitro_gift",
                     "activity|is playing|started playing|watch together", "dc_activity", "soundboard", "dc_soundboard", "highlight|popular|trending", "dc_highlights",
@@ -322,7 +380,7 @@ final class Feeds {
             {"com\\.whatsapp|whatsapp", "",
                     "missed video call", "wa_missed_call", "missed (voice )?calls?", "wa_missed_call", "incoming video call|video call|📹 calling", "wa_video_call",
                     "incoming (voice )?call|ongoing (voice )?call|calling…|calling\\.\\.\\.|\\bringing\\b|voice call", "wa_call", "security code|end-to-end|encrypted", "wa_e2ee",
-                    "disappearing", "wa_disappearing", "view once", "wa_view_once", "status update|posted a status|replied to your status|\\bstatus\\b", "wa_status",
+                    "disappearing", "wa_disappearing", "view once", "wa_view_once", "replied to your (status|message|comment)|replied to you\\b|reply to your message", "wa_reply", "status update|posted a status|replied to your status|\\bstatus\\b", "wa_status",
                     "\\bchannels?\\b|📢", "wa_channel", "communit(y|ies)", "wa_community", "📊|\\bpoll\\b", "wa_poll", "reacted|reaction", "wa_reaction",
                     "live location", "wa_live_location", "📍|\\blocation\\b", "wa_location", "📅|\\bevent\\b", "wa_event", "payment|💸|sent you (₹|\\$|€|£)", "wa_payment",
                     "pinned", "wa_pinned", "this message was deleted|was deleted", "wa_deleted", "mentioned you", "wa_mention", "🎤|voice message|\\baudio\\b", "wa_voice",
@@ -399,11 +457,11 @@ final class Feeds {
                     "^(sent you )?(a )?self-destructing", "tg_self_destruct", "^(started|ended) (a )?(video chat|voice chat|live stream|group call)", "tg_voice_chat",
                     "^(🎮|game\\b)", "tg_mini_app", "^(📖 ?)?story$", "tg_story"},
             {"com\\.whatsapp|whatsapp", "wa_message",
-                    "^this message was deleted|^you deleted this message", "wa_deleted", "^reacted .{0,16}to", "wa_reaction", "^(📊 ?)?poll:?", "wa_poll",
+                    "^this message was deleted|^you deleted this message", "wa_deleted", "^replied to (you|your message|your status)|^↪|^reply:", "wa_reply", "^reacted .{0,16}to", "wa_reaction", "^(📊 ?)?poll:?", "wa_poll",
                     "^(📍 ?)?live location", "wa_live_location", "^(📍|location\\b)", "wa_location", "^(🎤|🎙)|^voice message|^audio\\b", "wa_voice",
                     "^(📹|🎥) ?video (message|note)|^video (message|note)", "wa_video_note", "^(📷 ?)?(view once|📷 ?photo.{0,4}view once)", "wa_view_once", "^📷|^photo\\b", "wa_photo",
                     "^(🎥|📹|👾)|^video\\b|^gif\\b", "wa_video", "^(📄|📎)|^document\\b", "wa_document", "^(\\S{1,4} )?sticker\\b", "wa_sticker", "^👤|^contact card", "wa_contact",
-                    "^📅|^event\\b", "wa_event", "^(💸|sent you (₹|\\$|€|£)|payment\\b)", "wa_payment", "^(pinned|📌)", "wa_pinned", "^(✏️|✏|edited\\b)", "wa_edited",
+                    "^📅|^event\\b", "wa_event", "^(💸|sent you (₹|\\$|€|£)|payment\\b)", "wa_payment", "^(pinned|📌)", "wa_pinned", "^(✏️|✏|edited\\b)|\\(edited\\)$", "wa_edited",
                     "(turned (on|off)|changed) .{0,20}disappearing", "wa_disappearing", "^missed video call", "wa_missed_call", "^missed (voice )?call", "wa_missed_call",
                     "^(incoming )?video call", "wa_video_call", "^(incoming )?voice call", "wa_call", "^replied to your status|^(📸 )?status\\b", "wa_status",
                     "security code|end-to-end encrypted", "wa_e2ee", "(^|\\s)@[\\p{L}\\d+]", "wa_mention"},
@@ -447,6 +505,7 @@ final class Feeds {
         String wl = who.toLowerCase(Locale.US);
         if (!wl.isEmpty() && b.startsWith(wl + " ")) b = b.substring(wl.length() + 1);
         else { int sp = wl.indexOf(' '); if (sp > 1 && b.startsWith(wl.substring(0, sp) + " ")) b = b.substring(sp + 1); }
+        if (p.matches(".*(com\\.flow\\.mobile|emochi|com\\.janitor\\.ai|janitorai).*")) return appFeature(pkg, "", body);
         if (SMS_APP.matcher(p).find() && (businessSender(who) || businessSender(c))) {   // a shop's or a bank's text: its words tell what happened
             String hit = anim(pkg, category, "", body); return hit.isEmpty() || "message".equals(hit) ? "sms" : hit;
         }
@@ -462,20 +521,186 @@ final class Feeds {
         for (int i = 0; i < MEDIA_P.length; i++) if (MEDIA_P[i].matcher(b).find()) return CHAT_MEDIA[i][1];
         return SMS_APP.matcher(p).find() ? "sms" : "message";
     }
-    /** what is uploading or downloading, as the app's own animation: an Instagram story posting is the story ring, a reel the reel, a Snap the Snap */
-    static String progressAnim(String pkg, String title, String text) {
+    // ================= the notification's own channel decides first =================
+    // Apps sort their notifications into channels ("Posting…", "Uploads and downloads", "Incoming calls", "Downloads"…). The channel says
+    // what really happened; the words can mislead ("7 min left" in a Chrome download, a friend's name in a title). Ids and names below come from
+    // the channels these apps create on a real phone (Instagram, WhatsApp, Snapchat, Discord, Messenger, Telegram, Chrome, Brave, Drive, Gmail,
+    // Maps, Play Store, YouTube, Netflix, ChatGPT, Claude, ColorOS clock / weather / recorder …). "@…" = decided by the words in that kind only.
+    private static final String[][] CHANNELS = {
+            {"com\\.android\\.chrome|com\\.brave\\.browser|com\\.microsoft\\.emmx|org\\.mozilla|com\\.opera|com\\.vivaldi|com\\.duckduckgo|sbrowser|com\\.kiwibrowser", "^downloads\\||active downloads|^download", "@dl"},
+            {"com\\.android\\.chrome|com\\.brave\\.browser|com\\.microsoft\\.emmx|org\\.mozilla|com\\.opera|com\\.vivaldi|com\\.duckduckgo|sbrowser|com\\.kiwibrowser", "completed_downloads|completed downloads", "download"},
+            {"com\\.android\\.chrome|com\\.brave\\.browser|com\\.microsoft\\.emmx|org\\.mozilla|com\\.opera|com\\.vivaldi|com\\.duckduckgo|sbrowser|com\\.kiwibrowser", "^media\\||playing media", "video"},
+            {"com\\.android\\.chrome|com\\.brave\\.browser|com\\.microsoft\\.emmx|org\\.mozilla|com\\.opera|com\\.vivaldi|com\\.duckduckgo|sbrowser|com\\.kiwibrowser", "webrtc|camera and microphone", "cam_on"},
+            {"com\\.android\\.chrome|com\\.brave\\.browser|com\\.microsoft\\.emmx|org\\.mozilla|com\\.opera|com\\.vivaldi|com\\.duckduckgo|sbrowser|com\\.kiwibrowser", "incognito|^private\\|", "globe"},
+            {"com\\.instagram\\.android", "ig_posting_status|^uploads\\||posting", "@igpost"},
+            {"com\\.instagram\\.android", "ig_direct_requests|message requests", "ig_message_request"}, {"com\\.instagram\\.android", "ig_comment_likes|comment likes", "ig_comment_like"},
+            {"com\\.instagram\\.android", "^ig_likes\\||^likes$", "ig_like_double_tap"}, {"com\\.instagram\\.android", "ig_heads_up_comments", "comment"},
+            {"com\\.instagram\\.android", "ig_new_followers|ig_friends_on_instagram|ig_connections|new followers|friends on instagram|followers and contacts", "follow"},
+            {"com\\.instagram\\.android", "ig_private_user_follow_request|accepted follow requests", "follow"}, {"com\\.instagram\\.android", "ig_live_videos|live videos", "ig_live"},
+            {"com\\.instagram\\.android", "ig_highlights|highlights", "ig_highlight"}, {"com\\.instagram\\.android", "ig_photos_of_you|ig_likes_and_comments_on_photos_of_you|photos of you", "ig_tag"},
+            {"com\\.instagram\\.android", "ig_mentions_in_bio|mentions in bio", "mention"}, {"com\\.instagram\\.android", "ig_direct_video_chat|video calls", "video_call"},
+            {"com\\.instagram\\.android", "ig_reminders|reminders", "reminder"}, {"com\\.instagram\\.android", "ig_shopping_drops|shopping drops", "shopping_bag"},
+            {"com\\.instagram\\.android", "ig_view_counts|view counts", "ig_reel"}, {"com\\.instagram\\.android", "ig_alerts|^alerts$", "security"},
+            {"com\\.instagram\\.android", "ig_product_announcements|product announcements", "bell_badge"}, {"com\\.instagram\\.android", "ig_support_requests", "warning"},
+            {"com\\.instagram\\.android", "ig_first_posts_and_stories|first posts and stories", "@igfirst"},
+            {"com\\.whatsapp", "sending_media|sending media", "@wamedia"}, {"com\\.whatsapp", "chat_history_backup|chat history backup", "sync"}, {"com\\.whatsapp", "failure_notifications", "warning"},
+            {"com\\.whatsapp", "media_playback", "wa_voice"}, {"com\\.whatsapp", "group_join_requests|group join requests", "wa_community"}, {"com\\.whatsapp", "^reminders@", "reminder"},
+            {"com\\.whatsapp", "critical_app_alerts", "security"},
+            {"com\\.snapchat\\.android", "\\|reactions$", "reaction"}, {"com\\.snapchat\\.android", "stories in discover|story reminders", "sc_story"}, {"com\\.snapchat\\.android", "new friend suggestions|added you", "sc_added"},
+            {"com\\.snapchat\\.android", "\\|memories$", "sc_memories"}, {"com\\.snapchat\\.android", "\\|typing$", "sc_bitmoji"}, {"com\\.snapchat\\.android", "spotlight snaps", "sc_spotlight"},
+            {"com\\.snapchat\\.android", "trending lenses", "sc_lens"},
+            {"com\\.discord", "^directmessages", "dc_dm"}, {"com\\.discord", "^calls\\|", "dc_call"}, {"com\\.discord", "^friendrequests", "dc_friend_request"}, {"com\\.discord", "^reactions", "dc_reaction"},
+            {"com\\.discord", "^guildeventlive", "dc_event"}, {"com\\.discord", "^stagelive", "dc_stage"}, {"com\\.discord", "^forumthreadcreated", "dc_forum"},
+            {"com\\.discord", "voice_activity|mediaconnections", "dc_voice_join"}, {"com\\.discord", "^social\\|", "dc_online"}, {"com\\.discord", "gaming", "dc_activity"},
+            {"com\\.discord", "playcore-assetpacks|file downloads", "@dl"},
+            {"com\\.facebook\\.(orca|mlite)", "_250_calls|_749_voip|_750_voip", "video_call"}, {"com\\.facebook\\.(orca|mlite)", "_550_friend_requests", "follow"},
+            {"com\\.facebook\\.(orca|mlite)", "_500_reminders", "ms_plan"}, {"com\\.facebook\\.(orca|mlite)", "_610_communities", "mention"}, {"com\\.facebook\\.(orca|mlite)", "_800_live_location", "ms_location_live"},
+            {"com\\.facebook\\.(orca|mlite)", "_400_stories", "story"}, {"com\\.facebook\\.(orca|mlite)", "_270_admin", "bell_badge"},
+            {"org\\.telegram|telegram", "^0channel_channels", "tg_channel_post"}, {"org\\.telegram|telegram", "internal notifications|^other\\d", "bell_badge"},
+            {"com\\.google\\.android\\.apps\\.docs", "content_sync|uploads and downloads|syncing updates", "@gdrive"}, {"com\\.google\\.android\\.apps\\.docs", ":comments|^comments\\||\\|comments$", "gd_comment"},
+            {"com\\.google\\.android\\.apps\\.docs", ":shares|shared items", "gd_share"}, {"com\\.google\\.android\\.apps\\.docs", "access_requests|requests for access", "gd_access"},
+            {"com\\.google\\.android\\.apps\\.docs", ":approvals|approvals", "todo"}, {"com\\.google\\.android\\.apps\\.docs", "scan_downloads|scan downloads|account_updates", "security"},
+            {"com\\.google\\.android\\.apps\\.photos", "backup|upload", "@gphotos"}, {"com\\.google\\.android\\.apps\\.photos", "memor|creation|highlight", "gp_memories"},
+            {"com\\.google\\.android\\.apps\\.photos", "free up|storage", "gp_free_space"}, {"com\\.google\\.android\\.apps\\.photos", "shar", "share"},
+            {"com\\.google\\.android\\.apps\\.nbu\\.files", "music_channel|media playback", "music_note"},
+            {"com\\.google\\.android\\.gm$", "conference\\.(call|ongoing_call|knock)|incoming calls|ongoing call|requests to join", "gmeet_call"}, {"com\\.google\\.android\\.gm$", "missed_call|missed calls", "missed_call"},
+            {"com\\.google\\.android\\.gm$", "attachments", "@dl"}, {"com\\.google\\.android\\.gm$", "account_updates|account updates", "security"}, {"com\\.google\\.android\\.gm$", "account_transfer|device-to-device", "sync"},
+            {"com\\.google\\.android\\.calendar", "tasks|overdue", "gtasks_done"}, {"com\\.google\\.android\\.calendar", "reminders|calendar notifications", "gcal_event"},
+            {"com\\.google\\.android\\.apps\\.maps", "location sharing", "gmaps_location_share"}, {"com\\.google\\.android\\.apps\\.maps", "offline maps", "gmaps_offline"},
+            {"com\\.google\\.android\\.apps\\.maps", "time to leave|continue your trip|commute|traffic", "gmaps_leave"}, {"com\\.google\\.android\\.apps\\.maps", "transit", "bus"},
+            {"com\\.google\\.android\\.apps\\.maps", "parking", "parking"}, {"com\\.google\\.android\\.apps\\.maps", "messages from businesses", "message"},
+            {"com\\.google\\.android\\.apps\\.maps", "milestones|badges", "trophy"}, {"com\\.google\\.android\\.apps\\.maps", "write reviews|reviews", "comment"},
+            {"com\\.google\\.android\\.apps\\.maps", "share & tag photos|tag photos", "photo"}, {"com\\.google\\.android\\.apps\\.maps", "^1_foreground|navigation", "map"},
+            {"com\\.android\\.vending", "updates-completed|updates completed|auto-open|app auto open", "gplay_installed"}, {"com\\.android\\.vending", "updates-available|updates available|^required", "gplay_update"},
+            {"com\\.android\\.vending", "play-protect|play protect|security-and-errors|security and errors", "gplay_protect"}, {"com\\.android\\.vending", "wishlist|payments-deals|deals", "sale"},
+            {"com\\.android\\.vending", "game-streaks|gaming|leagues|play-games|community", "game"}, {"com\\.android\\.vending", "open-app-reminders", "reminder"}, {"com\\.android\\.vending", "maintenance", "system_update"},
+            {"com\\.google\\.android\\.googlequicksearchbox", "^7[12]\\||weather", "umbrella"}, {"com\\.google\\.android\\.googlequicksearchbox", "^73\\||public alerts", "emergency"},
+            {"com\\.google\\.android\\.googlequicksearchbox", "^74\\||news & stories", "news"}, {"com\\.google\\.android\\.googlequicksearchbox", "^75\\||sports", "trophy"},
+            {"com\\.google\\.android\\.googlequicksearchbox", "gemini|convmode|chat responses", "gemini_reply"}, {"com\\.google\\.android\\.googlequicksearchbox", "download", "@dl"},
+            {"com\\.google\\.android\\.googlequicksearchbox", "screenshot", "screenshot"},
+            {"com\\.google\\.android\\.youtube$", "^1\\||subscriptions", "video"}, {"com\\.google\\.android\\.youtube$", "^2\\||livestreams", "live"}, {"com\\.google\\.android\\.youtube$", "^3\\||comments and replies", "comment"},
+            {"com\\.google\\.android\\.youtube$", "^10\\||sent from tv", "cast"}, {"com\\.google\\.android\\.youtube$", "^11\\||sharing and messages", "share"}, {"com\\.google\\.android\\.youtube$", "^12\\||requested updates", "bell_badge"},
+            {"com\\.google\\.android\\.youtube$", "offline|download", "gyt_download"}, {"com\\.google\\.android\\.youtube$", "upload", "gyt_upload"},
+            {"com\\.google\\.android\\.dialer", "missed_call|missed calls", "missed_call"}, {"com\\.google\\.android\\.dialer", "voicemail", "voicemail"},
+            {"com\\.google\\.android\\.apps\\.messaging", "bugle_broadcast|background tasks", "sync"},
+            {"com\\.netflix\\.mediaclient", "download", "download"}, {"com\\.netflix\\.mediaclient", "playback", "tv"}, {"com\\.netflix\\.mediaclient", "mdx|cast", "cast"}, {"com\\.netflix\\.mediaclient", "game", "game"},
+            {"com\\.tumblr", "^answer|^ask\\||^replies", "comment"}, {"com\\.tumblr", "^notes|conversational_notes", "like"}, {"com\\.tumblr", "^followers", "follow"}, {"com\\.tumblr", "^uploads", "upload"},
+            {"com\\.anthropic\\.claude", "voice_mode", "mic_on"}, {"com\\.anthropic\\.claude", "routines|scheduled", "reminder"}, {"com\\.anthropic\\.claude", ".", "ai"},
+            {"com\\.openai\\.chatgpt", "image_gen", "photo"}, {"com\\.openai\\.chatgpt", "jawbone|tasks", "todo"}, {"com\\.openai\\.chatgpt", "group_chats", "message"}, {"com\\.openai\\.chatgpt", "health", "heart_rate"},
+            {"com\\.openai\\.chatgpt", ".", "ai"},
+            {"deskclock|alarmclock|\\.clock", "timer_notification|timer notifications|^timer", "hourglass"}, {"deskclock|alarmclock|\\.clock", "stopwatch", "stopwatch"},
+            {"deskclock|alarmclock|\\.clock", "next\\.alarm|upcoming alarm", "alarm_clock"}, {"deskclock|alarmclock|\\.clock", "default_city|world clock", "timezone"},
+            {"weather", "rain", "umbrella"}, {"soundrecorder|recorder", "recorderservice|audio recording|recording", "mic_on"},
+            {"phonemanager|securitycenter", "virus_scan|virus scan", "security"}, {"phonemanager|securitycenter", "abnormal|channel_0", "warning"}, {"heytap\\.cloud|cloud", "storage", "gp_free_space"},
+            {"zarchiver|rarlab|winzip|7zip", "progress|background|^za_p", "file"},
+            // any other app: the channel's own words
+            {".", "download", "@dl"}, {".", "upload|posting|sending media", "@up"}, {".", "backup|backing up", "sync"},
+    };
+    private static final java.util.regex.Pattern[][] CH_P = new java.util.regex.Pattern[CHANNELS.length][];
+    static { for (int i = 0; i < CHANNELS.length; i++) CH_P[i] = new java.util.regex.Pattern[]{java.util.regex.Pattern.compile(CHANNELS[i][0]), java.util.regex.Pattern.compile(CHANNELS[i][1])}; }
+
+    /** "id|name" of a notification channel, lower case, for the table above */
+    static String chan(String id, CharSequence name) { return ((id == null ? "" : id) + "|" + (name == null ? "" : name)).toLowerCase(Locale.US); }
+
+    /** the animation the channel decides, or "" when the channel says nothing about what happened */
+    static String byChannel(String pkg, String chan, String title, String text) {
+        if (chan == null || chan.length() < 2) return "";
         String p = pkg == null ? "" : pkg.toLowerCase(Locale.US), t = ((title == null ? "" : title) + " " + (text == null ? "" : text)).toLowerCase(Locale.US);
-        if (p.contains("instagram.android")) return t.contains("story") ? (t.contains("close friends") ? "ig_close_friends" : "ig_story") : t.matches("(?s).*\\breels?\\b.*") ? "ig_reel" : t.contains("note") ? "ig_note" : t.contains("highlight") ? "ig_highlight" : "ig_post";
-        if (p.contains("snapchat")) return t.contains("spotlight") ? "sc_spotlight" : t.contains("story") ? "sc_story" : t.contains("video") ? "sc_snap_video" : t.contains("memor") ? "sc_memories" : t.matches("(?s).*\\bsnaps?\\b.*|.*sending.*") ? "sc_snap_photo" : "sc_chat";
-        if (p.matches(".*(telegram|challegram|nekogram|nekox).*")) return t.contains("video message") ? "tg_video_message" : t.matches("(?s).*\\b(voice|audio)\\b.*") ? "tg_voice_message" : t.contains("story") ? "tg_story" : t.matches("(?s).*\\b(photo|image)s?\\b.*") ? "photo" : t.contains("video") ? "video" : "file";
-        if (p.contains("discord")) return t.contains("stream") ? "dc_stream_live" : "file";
-        if (p.contains("whatsapp")) return t.matches("(?s).*\\b(backup|backing up|restor).*") ? "sync" : t.matches("(?s).*\\b(voice|audio)\\b.*") ? "wa_voice" : t.contains("status") ? "wa_status" : t.matches("(?s).*\\b(photo|image)s?\\b.*") ? "wa_photo" : t.contains("video") ? "wa_video" : "wa_document";
-        if (p.matches(".*(facebook\\.orca|facebook\\.mlite|messenger).*")) return t.matches("(?s).*\\b(voice|audio)\\b.*") ? "ms_voice" : t.matches("(?s).*\\b(photo|image)s?\\b.*") ? "photo" : t.contains("video") ? "video" : "ms_message";
-        String w = anim(pkg, null, title, text);
-        return w.equals("message") || w.equals("warning") ? "" : w;
+        for (int i = 0; i < CHANNELS.length; i++) {
+            if (!CH_P[i][0].matcher(p).find() || !CH_P[i][1].matcher(chan).find()) continue;
+            String a = CHANNELS[i][2];
+            return a.startsWith("@") ? resolve(a, p, t) : a;
+        }
+        return "";
+    }
+    private static String resolve(String kind, String p, String t) {
+        String dir = direction(t);
+        switch (kind) {
+            case "@dl": return "up".equals(dir) ? "upload" : "download";
+            case "@up": return "down".equals(dir) ? "download" : "upload";
+            case "@gdrive": return "down".equals(dir) || t.contains("offline") ? "gd_download" : "gd_upload";
+            case "@gphotos": return t.matches("(?s).*\\b(complete|completed|backed up|done|safely)\\b.*") ? "gp_backup_done" : "gp_backup";
+            case "@wamedia": return t.matches("(?s).*\\b(voice|audio)\\b.*|.*🎤.*") ? "wa_voice" : t.contains("status") ? "wa_status" : t.matches("(?s).*\\b(videos?|gif)\\b.*") ? "wa_video" : t.matches("(?s).*\\b(documents?|pdf|file)\\b.*") ? "wa_document" : t.contains("sticker") ? "wa_sticker" : "wa_photo";
+            case "@igpost": return igPost(t);
+            case "@igfirst": return t.matches("(?s).*\\bstor(y|ies)\\b.*") ? "ig_story" : t.matches("(?s).*\\breels?\\b.*") ? "ig_reel" : "ig_post";
+        }
+        return "";
+    }
+    /** your own Instagram upload: what you tapped decides (Close Friends, Your story, a reel's Share); then the words; a plain post last */
+    static String igPost(String t) {
+        if (t.contains("close friends")) return "ig_close_friends";
+        String h = hint("com.instagram.android"); if (!h.isEmpty()) return h;
+        if (t.matches("(?s).*\\bstor(y|ies)\\b.*")) return "ig_story";
+        if (t.matches("(?s).*\\breels?\\b.*")) return "ig_reel";
+        if (t.matches("(?s).*\\bnotes?\\b.*")) return "ig_note";
+        if (t.contains("highlight")) return "ig_highlight";
+        if (t.matches("(?s).*\\b\\d+ (photos|videos|items|posts)\\b.*|.*carousel.*")) return "ig_carousel";
+        return "ig_post";
+    }
+
+    // ================= what you just tapped in the app (the accessibility service sees the button, never what you type) =================
+    private static final java.util.Map<String, Object[]> HINTS = new java.util.HashMap<>();
+    static final java.util.regex.Pattern WATCH_TAPS = java.util.regex.Pattern.compile("^(com\\.instagram\\.android|com\\.snapchat\\.android|com\\.google\\.android\\.youtube|com\\.whatsapp|org\\.telegram\\.messenger)$");
+    /** does this tap need the screen's words too (the last "Share" button of a post, a reel, a story)? */
+    static boolean needsScreen(String pkg, String label) { return label != null && label.toLowerCase(Locale.US).matches("(?s).*\\b(share|post|next|send|upload|publish|done)\\b.*"); }
+    /** remember what an upload that starts in the next minutes is: the button you tapped and the screen it was on */
+    static void clicked(String pkg, String label, String screen) {
+        String l = label == null ? "" : label.toLowerCase(Locale.US).trim(), sc = screen == null ? "" : screen.toLowerCase(Locale.US);
+        if (l.isEmpty()) return;
+        String a = "";
+        if (pkg.equals("com.instagram.android")) {
+            if (l.contains("close friends")) a = "ig_close_friends";
+            else if (l.matches("(?s).*\\b(your story|share to (your )?story|add to (your )?story)\\b.*|^story$")) a = "ig_story";
+            else if (l.matches("(?s).*\\b(share|post|done)\\b.*")) {
+                a = sc.matches("(?s).*\\bclose friends\\b.*") && sc.matches("(?s).*\\baudience\\b.*") ? "ig_close_friends" : sc.matches("(?s).*\\bnew reel\\b.*|.*\\breel\\b.*") ? "ig_reel" : sc.matches("(?s).*\\bnew note\\b.*") ? "ig_note" : sc.contains("highlight") ? "ig_highlight" : sc.matches("(?s).*\\bnew post\\b.*") ? "ig_post" : "";
+            }
+        } else if (pkg.equals("com.snapchat.android")) {
+            if (l.matches("(?s).*\\b(my story|add to story|post to story|send to story)\\b.*")) a = "sc_story"; else if (l.contains("spotlight")) a = "sc_spotlight"; else if (l.matches("(?s).*\\bsend\\b.*")) a = sc.contains("video") ? "sc_snap_video" : "sc_snap_photo";
+        } else if (pkg.equals("com.google.android.youtube")) {
+            if (l.matches("(?s).*\\b(upload|publish|post)\\b.*")) a = "gyt_upload";
+        } else if (pkg.equals("com.whatsapp")) {
+            if (l.matches("(?s).*\\bsend\\b.*") && sc.matches("(?s).*\\b(my status|status)\\b.*")) a = "wa_status";
+        } else if (pkg.equals("org.telegram.messenger")) {
+            if (l.matches("(?s).*\\b(post story|share story|publish story)\\b.*")) a = "tg_story";
+        }
+        if (!a.isEmpty()) synchronized (HINTS) { HINTS.put(pkg, new Object[]{a, System.currentTimeMillis()}); }
+    }
+    /** what you tapped in this app in the last 10 minutes, or "" */
+    static String hint(String pkg) {
+        synchronized (HINTS) { Object[] h = HINTS.get(pkg); if (h == null) return ""; if (System.currentTimeMillis() - (Long) h[1] > 10 * 60000L) { HINTS.remove(pkg); return ""; } return (String) h[0]; }
+    }
+    static void hintUsed(String pkg) { synchronized (HINTS) { HINTS.remove(pkg); } }
+    static void hintForTest(String pkg, String anim) { synchronized (HINTS) { HINTS.put(pkg, new Object[]{anim, System.currentTimeMillis()}); } }
+
+    /** animations that only say "something is moving": a better one found later replaces them, never the other way round */
+    static final java.util.Set<String> GENERIC = new java.util.HashSet<>(java.util.Arrays.asList("", "download", "upload", "file", "sync"));
+
+    /** what is uploading or downloading: what you tapped, the channel, the app's own kinds (a close friends story, a Snap, a Drive file), then download / upload. Never the app's own picture (Chrome is not a globe). */
+    static String progressAnim(String pkg, String title, String text) { return progressAnim(pkg, "", title, text); }
+    static String progressAnim(String pkg, String chan, String title, String text) {
+        String p = pkg == null ? "" : pkg.toLowerCase(Locale.US), t = ((title == null ? "" : title) + " " + (text == null ? "" : text)).toLowerCase(Locale.US);
+        if (p.contains("instagram.android")) return igPost(t);
+        String h = hint(p); if (!h.isEmpty()) return h;
+        String c = byChannel(pkg, chan, title, text); if (!c.isEmpty()) return c;
+        if (p.contains("snapchat")) return t.contains("spotlight") ? "sc_spotlight" : t.contains("story") ? "sc_story" : t.contains("video") ? "sc_snap_video" : t.contains("memor") ? "sc_memories" : "sc_snap_photo";
+        if (p.matches(".*(telegram|challegram|nekogram|nekox).*")) return t.contains("video message") ? "tg_video_message" : t.matches("(?s).*\\b(voice|audio)\\b.*") ? "tg_voice_message" : t.contains("story") ? "tg_story" : "up".equals(direction(t)) ? "upload" : "download";
+        if (p.contains("discord")) return t.contains("stream") ? "dc_stream_live" : "up".equals(direction(t)) ? "upload" : "download";
+        if (p.contains("whatsapp")) return t.matches("(?s).*\\b(backup|backing up|restor\\w*)\\b.*") ? "sync" : resolve("@wamedia", p, t);
+        if (p.matches(".*(facebook\\.orca|facebook\\.mlite|messenger).*")) return t.matches("(?s).*\\b(voice|audio)\\b.*") ? "ms_voice" : t.matches("(?s).*\\b(photo|image)s?\\b.*") ? "photo" : t.contains("video") ? "video" : "upload";
+        String f = appFeature(pkg, title, text);
+        if (!f.isEmpty() && !f.equals("gm_mail") && !f.equals("gd_share") && !f.equals("emochi_reply") && !f.equals("janitor_reply")) return f;   // Drive upload, Photos backup, a Play Store update, an offline map…
+        if (t.matches("(?s).*\\b(backup|backing up|syncing|sync)\\b.*")) return "sync";
+        if (t.matches("(?s).*\\b(extract\\w*|compress\\w*|unzip\\w*|copying|moving|zipping)\\b.*")) return "file";
+        if (t.matches("(?s).*\\b(print|printing)\\b.*")) return "printer";
+        if (t.matches("(?s).*\\b(install|installing|updating)\\b.*")) return "gplay_update";
+        String d = direction(t);
+        return "up".equals(d) ? "upload" : "download";
     }
     /** anim() for any notification: chat messages go through chatAnim(), everything else through the words */
-    static String anim(String pkg, String category, String title, String text, String chatBody, String sender, String conv) {
+    static String anim(String pkg, String category, String title, String text, String chatBody, String sender, String conv) { return anim(pkg, "", category, title, text, chatBody, sender, conv); }
+    /** the channel decides first (what kind of notification it is), then chats by their content, then the app's own features, the words, the app */
+    static String anim(String pkg, String chan, String category, String title, String text, String chatBody, String sender, String conv) {
+        String c = byChannel(pkg, chan, title, text); if (!c.isEmpty()) return c;
         return chatBody != null ? chatAnim(pkg, category, chatBody, sender, conv) : anim(pkg, category, title, text);
     }
     /** email: a person's mail stays "email"; only a shop's, bank's or airline's wording changes it */
@@ -502,8 +727,9 @@ final class Feeds {
         if ("package".equals(app) && ("delivery_food".equals(hit) || "ride".equals(hit))) hit = "out_for_delivery";
         else if ("delivery_food".equals(app) && ("ride".equals(hit) || "package".equals(hit) || "map".equals(hit))) hit = "delivery_food";
         else if ("ride".equals(app) && ("delivery_food".equals(hit) || "map".equals(hit))) hit = "ride";
+        else if ("podcast".equals(app) && ("tv".equals(hit) || "music_note".equals(hit))) hit = "podcast";
         else if ("song_found".equals(app) && ("music_note".equals(hit) || "live".equals(hit) || "video".equals(hit))) hit = "song_found";   // Shazam, SoundHound, Now Playing: a song was found
-        if (("email".equals(category) || "email".equals(app)) && !EMAIL_OK.contains(hit)) hit = "email";
+        if (("email".equals(category) || "email".equals(app) || "gm_mail".equals(app)) && !EMAIL_OK.contains(hit)) hit = "gm_mail".equals(app) ? "gm_mail" : "email";
         if (hit.isEmpty()) hit = app;
         if (hit.isEmpty() && "msg".equals(category)) hit = "message";
         if ("stocks".equals(hit)) hit = t.matches("(?s).*(\\bdown\\b|fell|fall|loss|drop|−|-\\d|red).*") ? "stocks_down" : "stocks_up";

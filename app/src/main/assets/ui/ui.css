@@ -247,3 +247,6 @@ canvas.wxscene{display:block;width:100%;height:auto;border-radius:22px}
 .wxgal>button span{font-size:.72rem;color:var(--text-2);text-align:center;line-height:1.2}
 .wxgal .swp{display:block;font-style:normal;color:var(--c-orange,#FF9F0A);font-weight:600}
 .swgal{margin-top:12px}.swgal canvas{width:96px;height:80px}
+/* All on / All off: the one that matches the list is blue, the other grey */
+.allrow .btn{--b:rgba(255,255,255,.1);box-shadow:var(--spec-lite);transition:background .25s,box-shadow .25s}
+.allrow .btn.on{--b:var(--c-blue,#0A84FF);box-shadow:0 0 18px rgba(10,132,255,.45),var(--spec-lite)}

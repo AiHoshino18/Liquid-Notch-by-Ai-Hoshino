@@ -200,7 +200,7 @@ public class FeedsTest {
             {"com.instagram.android", "", "Senju", "commented: so cute", "comment"},
             {"com.twitter.android", "", "Yuzu", "mentioned you in a post", "mention"},
             {"com.whatsapp", "msg", "Mei", "See you at 5", "wa_message"},
-            {"com.google.android.gm", "email", "HR Team", "Offer letter attached", "email"},
+            {"com.google.android.gm", "email", "HR Team", "Offer letter attached", "gm_mail"},
             {"com.google.android.dialer", "missed_call", "Missed call", "Ruby Hoshino", "missed_call"},
             {"net.one97.paytm", "", "Money received", "₹500 credited from Ruby", "coin_in"},
             {"com.phonepe.app", "", "Payment successful", "You paid ₹250 to Cafe", "coin_out"},
@@ -218,7 +218,7 @@ public class FeedsTest {
             {"com.google.android.deskclock", "alarm", "Alarm", "7:30 AM", "alarm_clock"},
             {"com.google.android.youtube", "", "MrBeast", "uploaded a video: I built a city", "video"},
             {"com.spotify.music", "", "New release", "From an artist you follow", "music_note"},
-            {"com.google.android.apps.photos", "", "Backup complete", "1,204 items backed up", "sync"},
+            {"com.google.android.apps.photos", "", "Backup complete", "1,204 items backed up", "gp_backup_done"},
             {"com.google.android.gms", "", "Security alert", "New sign-in on Windows", "security"},
             {"com.supercell.clashofclans", "", "Your builder is free", "Start a new upgrade", "game"},
             {"com.duolingo", "", "Time for your Spanish lesson", "Keep your streak", "school"},
@@ -318,7 +318,7 @@ public class FeedsTest {
                 {"com.flipkart.android", "", "Back in stock", "The shoes you liked are back", "sale"},
                 {"com.amazon.mShop.android.shopping", "", "Your package has arrived", "Left at the door", "delivered"},
                 {"com.launcher.app", "", "Launcher updated", "New icons", ""},
-                {"com.google.android.gm", "email", "Alice", "Party at my place this weekend?", "email"},
+                {"com.google.android.gm", "email", "Alice", "Party at my place this weekend?", "gm_mail"},
                 {"com.google.android.gm", "email", "IndiGo", "Your flight 6E 203 boarding starts at 9:10", "boarding"},
                 {"com.whatsapp", "call", "Mom", "Missed voice call", "wa_missed_call"},
         };
@@ -367,7 +367,7 @@ public class FeedsTest {
         assertEquals("delivered", Feeds.anim("in.amazon.mShop.android.shopping", null, "Your package has arrived", "Left at front door"));
         assertEquals("wa_missed_call", Feeds.anim("com.whatsapp", "missed_call", "Missed voice call", "Mom"));
         // a person's email stays an email; a shop's email can be a parcel
-        assertEquals("email", Feeds.anim("com.google.android.gm", "email", "Ravi Kumar", "Party at my place Saturday?"));
+        assertEquals("gm_mail", Feeds.anim("com.google.android.gm", "email", "Ravi Kumar", "Party at my place Saturday?"));
         assertEquals("package", Feeds.anim("com.google.android.gm", "email", "Amazon.in", "Your order has shipped"));
         // chats: the friend's words never pick the animation, the app's own wording does
         assertEquals("sc_chat", Feeds.chatAnim("com.snapchat.android", "msg", "my streak is ending lol", "Alice", ""));
@@ -400,7 +400,7 @@ public class FeedsTest {
         assertEquals("ig_post", Feeds.progressAnim("com.instagram.android", "Instagram", "Uploading…"));
         assertEquals("sc_snap_photo", Feeds.progressAnim("com.snapchat.android", "Sending Snap", ""));
         assertEquals("tg_video_message", Feeds.progressAnim("org.telegram.messenger", "Uploading video message", ""));
-        assertEquals("photo", Feeds.progressAnim("com.google.android.apps.photos", "Backing up 12 photos", "2 min left"));
+        assertEquals("gp_backup", Feeds.progressAnim("com.google.android.apps.photos", "Backing up 12 photos", "2 min left"));
         // the word helper
         assertTrue(java.util.regex.Pattern.compile(Feeds.bounded("trains?\\b|rain\\b")).matcher("your train is late").find());
         assertFalse(java.util.regex.Pattern.compile(Feeds.bounded("rain\\b")).matcher("brain teaser").find());

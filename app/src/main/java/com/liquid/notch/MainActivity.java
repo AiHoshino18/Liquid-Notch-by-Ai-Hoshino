@@ -206,8 +206,19 @@ public class MainActivity extends Activity {
                 }).start();
                 if (System.currentTimeMillis() - P.l("lastUpdateCheck") > 3600000L) h.postDelayed(() -> checkUpdate(false), 3000);
                 return "";
+            case "restorePopups":   // pick Liquid Notch's or Dynamic Notch's saved file (Download › dynamic_island › notif_setting_dynamic_island.json)
+                try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 13); } catch (Throwable e) { toast("No file picker on this phone"); }
+                return "";
+            case "saveBackup": new Thread(() -> { try { Backup.write(this); toast("Saved in Download › Liquid Notch"); } catch (Throwable e) { toast("Could not save"); } }).start(); return "";
             case "open":
                 switch (arg) {
+                    case "weatherApp": {   // the phone's weather app's notification settings: turn on its weather notification so the island can read it
+                        String wp = P.s("weatherAppPkg");
+                        if (wp.isEmpty()) for (String c : new String[]{"com.coloros.weather2", "com.oplus.weather", "com.oplus.weather2", "net.oneplus.weather", "com.miui.weather2", "com.sec.android.daemonapp", "com.vivo.weather", "com.huawei.android.totemweather", "com.hihonor.android.totemweather", "com.motorola.timeweatherwidget", "com.asus.weathertime", "com.google.android.apps.weather"})
+                            try { getPackageManager().getPackageInfo(c, 0); wp = c; break; } catch (Throwable ignored) { }
+                        if (wp.isEmpty()) { toast("No weather app found: the island uses the internet"); break; }
+                        try { open(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, wp)); } catch (Throwable e) { open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + wp))); }
+                        break; }
                     case "accessibility": open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); break;
                     case "listener":
                         if (Build.VERSION.SDK_INT >= 30) open(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, new ComponentName(this, NotifService.class).flattenToString()));
@@ -370,6 +381,18 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == 13 && res == RESULT_OK && data != null && data.getData() != null) {
+            final Uri u = data.getData();
+            new Thread(() -> {
+                try (InputStream in = getContentResolver().openInputStream(u)) {
+                    java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream(); byte[] buf = new byte[8192]; int r; while ((r = in.read(buf)) > 0) bo.write(buf, 0, r);
+                    NotifService ns = NotifService.I; if (ns == null) { toast("Turn on Notification access first"); return; }
+                    if (!NotifService.linked(this)) { toast("Link first: Setup › No double pop-ups (the Wi-Fi step)"); return; }
+                    int n = ns.restoreFrom(bo.toString("UTF-8")); ns.backupLater();
+                    toast(n > 0 ? "Put back " + n + " notification settings" : "Nothing to change: they are already like the file");
+                } catch (Throwable e) { toast("Could not read that file"); }
+            }).start();
+        }
         if (req == 12 && res == RESULT_OK && data != null && data.getData() != null) {
             try (InputStream in = getContentResolver().openInputStream(data.getData())) {
                 Bitmap b = BitmapFactory.decodeStream(in); if (b == null) throw new Exception("not a picture");

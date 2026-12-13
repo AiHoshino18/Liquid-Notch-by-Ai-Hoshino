@@ -414,20 +414,23 @@ final class Cards {
 
     private static void notif(final Context c, final Card card, final Live l, final Act a, int accent, int screenH) {
         header(c, card, l, a);
+        final ProgressBar[] pbRef = {null};
         LinearLayout body = Ui.row(c); body.setGravity(Gravity.TOP);
         if (l.art instanceof Bitmap && l.type == Live.NOTIF) { /* big picture shown below */ }
         else if (l.type == Live.NAV || l.type == Live.PROGRESS) { Lively pa = progressAnim(c, l, 40); if (pa != null) { pa.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(46), Ui.dp(46))); body.addView(pa); } else if (l.icon != null) body.addView(img(c, l.icon, 40, false)); }
         LinearLayout col = Ui.col(c); col.setPadding(body.getChildCount() > 0 ? Ui.dp(12) : 0, 0, 0, 0);
-        col.addView(t(c, l.title, 16, true, 1));
-        if (!l.text.isEmpty()) {
-            TextView tx = t(c, l.text, 14, false, 0.85f); tx.setLineSpacing(0, 1.15f); tx.setPadding(0, Ui.dp(4), 0, 0);
+        final TextView ttl = t(c, l.title, 16, true, 1); col.addView(ttl);
+        final boolean live = l.type == Live.PROGRESS || l.type == Live.NAV;
+        TextView tx0 = null;
+        if (!l.text.isEmpty() || live) {
+            TextView tx = t(c, l.text, 14, false, 0.85f); tx0 = tx; if (l.text.isEmpty()) tx.setVisibility(View.GONE); tx.setLineSpacing(0, 1.15f); tx.setPadding(0, Ui.dp(4), 0, 0);
             ScrollView sv = new ScrollView(c) { @Override protected void onMeasure(int ws, int hs) { super.onMeasure(ws, MeasureSpec.makeMeasureSpec(Math.min((int) (screenH * 0.3f), Ui.dp(260)), MeasureSpec.AT_MOST)); } };
             sv.setVerticalScrollBarEnabled(false); sv.addView(tx); col.addView(sv);
         }
         if (l.type == Live.PROGRESS || l.type == Live.NAV || l.type == Live.TIMER || l.type == Live.ALARM) {
             if (l.chrono) { Chronometer ch = chrono(c, l, 26); ch.setTextColor(Ui.ORANGE); col.addView(ch); }
-            if (l.max > 0 && l.progress >= 0) {
-                ProgressBar pb = new ProgressBar(c, null, android.R.attr.progressBarStyleHorizontal); pb.setMax(l.max); pb.setProgress(l.progress);
+            if (l.max > 0 && l.progress >= 0 || l.type == Live.PROGRESS) {
+                ProgressBar pb = new ProgressBar(c, null, android.R.attr.progressBarStyleHorizontal); pb.setMax(Math.max(1, l.max)); pb.setProgress(Math.max(0, l.progress)); pb.setIndeterminate(l.max <= 0 || l.progress < 0); pbRef[0] = pb;
                 pb.setProgressTintList(android.content.res.ColorStateList.valueOf(accent)); pb.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x33FFFFFF));
                 col.addView(pb, Ui.margins(new LinearLayout.LayoutParams(Ui.MATCH, Ui.dp(6)), 0, 10, 0, 0));
             }
@@ -439,7 +442,17 @@ final class Cards {
             if ("otp".equals(l.glyph)) big.addView(chip(c, "Copy", Ui.alpha(Ui.CYAN, 0.9f), x -> a.act(l, "copyCode", l.extra)));
             card.addView(big);
         }
-        if (l.type == Live.PROGRESS && !l.sub.isEmpty()) { TextView e = t(c, l.sub, 12, true, 0.6f); e.setPadding(0, Ui.dp(6), 0, 0); card.addView(e); }
+        TextView sub0 = null;
+        if (l.type == Live.PROGRESS) { TextView e = t(c, l.sub, 12, true, 0.6f); e.setPadding(0, Ui.dp(6), 0, 0); if (l.sub.isEmpty()) e.setVisibility(View.GONE); card.addView(e); sub0 = e; }
+        if (live) {   // a download / upload / route updates many times a second: change the words and the bar in place, never rebuild (no blinking, even when open)
+            final TextView txF = tx0, subF = sub0;
+            card.bind = n2 -> {
+                ttl.setText(n2.title);
+                if (txF != null) { txF.setText(n2.text); txF.setVisibility(n2.text.isEmpty() ? View.GONE : View.VISIBLE); }
+                ProgressBar pb = pbRef[0]; if (pb != null) { boolean ind = n2.max <= 0 || n2.progress < 0; if (pb.isIndeterminate() != ind) pb.setIndeterminate(ind); if (!ind) { pb.setMax(n2.max); pb.setProgress(n2.progress); } }
+                if (subF != null) { subF.setText(n2.sub); subF.setVisibility(n2.sub.isEmpty() ? View.GONE : View.VISIBLE); }
+            };
+        }
         if (l.art instanceof Bitmap && l.type == Live.NOTIF) { ImageView pic = img(c, l.art, 10, false); pic.setAdjustViewBounds(true); pic.setScaleType(ImageView.ScaleType.FIT_CENTER); card.addView(pic, Ui.margins(new LinearLayout.LayoutParams(Ui.MATCH, Ui.dp(150)), 0, 10, 0, 0)); }
 
         // the app's own buttons (Reply, Mark as read, Snooze ...)

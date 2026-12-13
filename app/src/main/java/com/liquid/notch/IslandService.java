@@ -128,9 +128,25 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         if (e == null || e.getPackageName() == null) return;
         String p = e.getPackageName().toString();
         if (e.getEventType() == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) { try { a11yNotification(e, p); } catch (Throwable ignored) { } return; }
+        if (e.getEventType() == AccessibilityEvent.TYPE_VIEW_CLICKED) { if (Feeds.WATCH_TAPS.matcher(p).find()) try { tapped(e, p); } catch (Throwable ignored) { } return; }
         if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
         if (p.equals(getPackageName()) || p.equals("com.android.systemui") || isKeyboard(p)) return;
         if (!p.equals(fgPkg)) { fgPkg = p; render(); }
+    }
+    /** the button you tapped (its words only) and, for a last "Share", the screen's headings: so your upload shows as what it is (close friends, story, reel) */
+    private void tapped(AccessibilityEvent e, String p) {
+        StringBuilder lb = new StringBuilder(); for (CharSequence cs : e.getText()) if (cs != null) lb.append(cs).append(' ');
+        if (e.getContentDescription() != null) lb.append(e.getContentDescription());
+        android.view.accessibility.AccessibilityNodeInfo src = e.getSource();
+        if (lb.toString().trim().isEmpty() && src != null) { if (src.getText() != null) lb.append(src.getText()); if (src.getContentDescription() != null) lb.append(' ').append(src.getContentDescription()); for (int i = 0; i < src.getChildCount() && i < 6; i++) { android.view.accessibility.AccessibilityNodeInfo ch = src.getChild(i); if (ch != null && ch.getText() != null) lb.append(' ').append(ch.getText()); } }
+        String label = lb.toString().trim(), screen = "";
+        if (Feeds.needsScreen(p, label)) { StringBuilder sb = new StringBuilder(); collectText(getRootInActiveWindow(), sb, new int[]{0}); screen = sb.toString(); }
+        Feeds.clicked(p, label, screen);
+    }
+    private static void collectText(android.view.accessibility.AccessibilityNodeInfo n, StringBuilder sb, int[] count) {
+        if (n == null || count[0]++ > 400 || sb.length() > 4000) return;
+        if (n.getText() != null) sb.append(n.getText()).append(' '); else if (n.getContentDescription() != null) sb.append(n.getContentDescription()).append(' ');
+        for (int i = 0; i < n.getChildCount(); i++) collectText(n.getChild(i), sb, count);
     }
     private boolean isKeyboard(String p) { String ime = Settings.Secure.getString(getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD); return ime != null && ime.startsWith(p + "/"); }
 
@@ -1561,7 +1577,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
     }
 
     // ======================= online: weather, scores, your pictures and updates =======================
-    private Feeds.Weather weather;
+    private Feeds.Weather weather; private boolean askedLoc;
     private final Runnable weatherTask = this::weatherRun;
     void weatherRun() {
         H.removeCallbacks(weatherTask);
@@ -1570,6 +1586,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         final String city = P.s("weatherCity"); final String lat0 = P.s("weatherLat"), lon0 = P.s("weatherLon");
         Location loc = null;
         if (gps) try { LocationManager lm = (LocationManager) getSystemService(LOCATION_SERVICE); loc = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER); if (loc == null) loc = lm.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER); } catch (SecurityException ignored) { }
+        if (gps && loc == null && !askedLoc) { askedLoc = true; try { LocationManager lm = (LocationManager) getSystemService(LOCATION_SERVICE); lm.requestSingleUpdate(LocationManager.NETWORK_PROVIDER, new android.location.LocationListener() { @Override public void onLocationChanged(Location x) { H.post(IslandService.this::weatherRun); } @Override public void onStatusChanged(String a, int b, android.os.Bundle c) { } @Override public void onProviderEnabled(String a) { } @Override public void onProviderDisabled(String a) { } }, android.os.Looper.getMainLooper()); } catch (Throwable ignored) { } }
         final Location fl = loc;
         net.execute(() -> {
             double lat, lon; String place = P.s("weatherPlace");
@@ -1577,10 +1594,18 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
             else if (!lat0.isEmpty()) { try { lat = Double.parseDouble(lat0); lon = Double.parseDouble(lon0); } catch (Exception e) { return; } }
             else if (!city.isEmpty()) { Object[] g = Feeds.geocode(Net.get(Feeds.geocodeUrl(city))); if (g == null) return; lat = (Double) g[0]; lon = (Double) g[1]; place = (String) g[2];
                 final String pl = place, la = String.valueOf(lat), lo = String.valueOf(lon); H.post(() -> { P.put("weatherLat", la); P.put("weatherLon", lo); P.put("weatherPlace", pl); }); }
-            else return;
+            else {   // no location yet and no city: the city of your time zone (Asia/Kolkata → Kolkata), so weather always shows
+                String tz = java.util.TimeZone.getDefault().getID(); int sl = tz.lastIndexOf('/'); String guess = (sl >= 0 ? tz.substring(sl + 1) : tz).replace('_', ' ').replace("Calcutta", "Kolkata");
+                Object[] g = Feeds.geocode(Net.get(Feeds.geocodeUrl(guess))); if (g == null) return; lat = (Double) g[0]; lon = (Double) g[1]; place = (String) g[2];
+            }
+            if (P.i("weatherSrc") == 1 && System.currentTimeMillis() - appWeatherAt < 2 * 3600000L && weather != null) return;   // "phone weather app only"
             Feeds.Weather w = Feeds.weather(Net.get(Feeds.weatherUrl(lat, lon, f)));
             if (w == null) return; w.place = place; w.fetched = System.currentTimeMillis();
-            H.post(() -> { weather = w; postWeather(); rainCheck(w); });
+            H.post(() -> {
+                if (P.i("weatherSrc") != 2 && weather != null && System.currentTimeMillis() - appWeatherAt < 2 * 3600000L) { weather.hours.clear(); weather.hours.addAll(w.hours); weather.hourTemp.clear(); weather.hourTemp.addAll(w.hourTemp); weather.hourCode.clear(); weather.hourCode.addAll(w.hourCode); weather.wind = w.wind; if (weather.humidity == 0) weather.humidity = w.humidity; }
+                else weather = w;
+                postWeather(); rainCheck(weather);
+            });
         });
         H.postDelayed(weatherTask, 30 * 60000L);
     }
@@ -1595,6 +1620,19 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
     }
     private static boolean isRain(int c) { return c >= 51 && c <= 67 || c >= 80 && c <= 82 || c >= 95; }
 
+    private long appWeatherAt;
+    /** your phone's weather app said it (its notification): that is the weather, no location or internet needed. Hourly details from the internet stay when there are some. */
+    static void phoneWeather(final Feeds.Weather w, final String pkg) {
+        H.post(() -> {
+            if (I == null || !P.b("weather") || P.i("weatherSrc") == 2) return;
+            Feeds.Weather old = I.weather;
+            if (old != null) { w.hours.addAll(old.hours); w.hourTemp.addAll(old.hourTemp); w.hourCode.addAll(old.hourCode); if (Double.isNaN(w.hi)) { w.hi = old.hi; w.lo = old.lo; } if (w.place.isEmpty()) w.place = old.place; if (w.humidity == 0) w.humidity = old.humidity; w.wind = old.wind; }
+            if (Double.isNaN(w.hi)) { w.hi = w.temp; w.lo = w.temp; }
+            if (w.place.isEmpty()) w.place = "Weather app";
+            I.weather = w; I.appWeatherAt = System.currentTimeMillis(); P.put("weatherAppPkg", pkg);
+            I.postWeather();
+        });
+    }
     private void postWeather() {
         if (weather == null || !P.b("weather")) return;
         if (!P.b("weatherIdle")) { engine.remove("weather"); render(); return; }
