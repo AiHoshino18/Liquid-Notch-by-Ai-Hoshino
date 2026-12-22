@@ -118,6 +118,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         try { if (stepL != null) ((SensorManager) getSystemService(SENSOR_SERVICE)).unregisterListener(stepL); } catch (Throwable ignored) { }
         try { if (netCb != null) ((android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(netCb); } catch (Throwable ignored) { }
         for (View v : new View[]{island, mini, probe, ring}) try { if (v != null && v.isAttachedToWindow()) wm.removeView(v); } catch (Throwable ignored) { }
+        cfGuardOff();
         island = null; mini = null; probe = null; shown = miniShown = false;
         stopExtras();
         net.shutdownNow();
@@ -151,6 +152,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
     /** Instagram does not say "clicked" for its Close Friends / Your story buttons: every other signal it sends about them (focus, selection, a change on the button) counts as the tap */
     private void igEvent(AccessibilityEvent e) {
         int ty = e.getEventType();
+        if (ty == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED || ty == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) { H.removeCallbacks(igComposer); H.postDelayed(igComposer, 150); }
         if (ty == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED || ty == AccessibilityEvent.TYPE_VIEW_SCROLLED || ty == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
             android.view.accessibility.AccessibilityNodeInfo s = e.getSource(); String id = s == null ? null : s.getViewIdResourceName();
             if (id == null || !id.matches("(?i).*(friend|story|share|post|upload).*")) return;   // the rest of the screen changing is noise
@@ -198,6 +200,61 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         for (int i = 0; i < n.getChildCount(); i++) textsInside(n.getChild(i), area, sb, count);
     }
     /** the tap was noticed a moment after its animation already showed: the upload / "shared" pop-up on the island now gets the right one (the green ring…) */
+    // ---------- Instagram's Close Friends button sends no tap signal at all (seen on a real phone), so Liquid Notch catches that tap itself ----------
+    // While the share screen is showing, an invisible catcher sits exactly over the Close Friends button (nothing else). Tapping it notes
+    // "Close Friends", takes the catcher away and taps Instagram's own button at the same spot, so sharing works exactly as before.
+    private View cfGuard; private android.graphics.Rect cfRect;
+    private static final String CF_ID = "com.instagram.android:id/close_friends_story_share_shortcut_button";
+    private final Runnable igComposer = () -> {
+        try {
+            if (!P.b("igCatch")) { cfGuardOff(); return; }
+            android.view.accessibility.AccessibilityNodeInfo root = getRootInActiveWindow();
+            android.graphics.Rect r = null;
+            if (root != null && "com.instagram.android".contentEquals(root.getPackageName() == null ? "" : root.getPackageName())) {
+                java.util.List<android.view.accessibility.AccessibilityNodeInfo> l = root.findAccessibilityNodeInfosByViewId(CF_ID);
+                if (l == null || l.isEmpty()) { l = root.findAccessibilityNodeInfosByText("Close Friends"); if (l != null) for (java.util.Iterator<android.view.accessibility.AccessibilityNodeInfo> it = l.iterator(); it.hasNext(); ) { android.view.accessibility.AccessibilityNodeInfo n = it.next(); if (!n.isClickable() && (n.getParent() == null || !n.getParent().isClickable())) it.remove(); } }
+                if (l != null) for (android.view.accessibility.AccessibilityNodeInfo n : l) {
+                    android.view.accessibility.AccessibilityNodeInfo b = n.isClickable() ? n : n.getParent();
+                    if (b != null && b.isVisibleToUser()) { r = new android.graphics.Rect(); b.getBoundsInScreen(r); if (r.width() < 40 || r.height() < 40 || r.width() > 900) r = null; else break; }
+                }
+            }
+            if (r == null) { cfGuardOff(); return; }
+            if (cfGuard != null && r.equals(cfRect)) return;
+            cfGuardOff(); cfRect = r;
+            View g = new View(this);
+            g.setOnTouchListener((v, ev) -> {
+                if (ev.getActionMasked() != android.view.MotionEvent.ACTION_UP) return true;
+                final float x = ev.getRawX(), y = ev.getRawY();
+                String a = Feeds.clicked("com.instagram.android", "close friends", ""); Feeds.log("ig Close Friends tap CAUGHT at " + (int) x + "," + (int) y + " -> " + a);
+                cfGuardOff(); H.postDelayed(() -> tapAt(x, y), 120); H.post(() -> retroHint("com.instagram.android"));
+                return true;
+            });
+            WindowManager.LayoutParams p = new WindowManager.LayoutParams(r.width(), r.height(), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT);
+            p.gravity = Gravity.TOP | Gravity.LEFT; p.x = r.left; p.y = r.top;
+            if (Build.VERSION.SDK_INT >= 28) p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            wm.addView(g, p); cfGuard = g; Feeds.log("ig share screen: Close Friends catcher placed at " + r.toShortString());
+            H.removeCallbacks(this.cfGuardTimeout); H.postDelayed(this.cfGuardTimeout, 120000);
+        } catch (Throwable t) { Feeds.log("ig catcher FAILED: " + t); cfGuardOff(); }
+    };
+    private final Runnable cfGuardTimeout = this::cfGuardOff;
+    private void cfGuardOff() { if (cfGuard != null) { try { wm.removeView(cfGuard); } catch (Throwable ignored) { } cfGuard = null; cfRect = null; } }
+    /** a real tap at a spot on the screen (Instagram's own button gets it, as if the catcher was never there) */
+    private void tapAt(float x, float y) {
+        try {
+            android.graphics.Path path = new android.graphics.Path(); path.moveTo(x, y);
+            android.accessibilityservice.GestureDescription g = new android.accessibilityservice.GestureDescription.Builder().addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 50)).build();
+            boolean ok = dispatchGesture(g, new GestureResultCallback() {
+                @Override public void onCancelled(android.accessibilityservice.GestureDescription d) { Feeds.log("ig tap pass-on cancelled: clicking the button instead"); clickCfButton(); }
+            }, null);
+            if (!ok) clickCfButton();
+        } catch (Throwable t) { clickCfButton(); }
+    }
+    private void clickCfButton() {
+        try { android.view.accessibility.AccessibilityNodeInfo root = getRootInActiveWindow(); if (root == null) return;
+            for (android.view.accessibility.AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByViewId(CF_ID)) { n.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK); Feeds.log("ig Close Friends clicked for you"); return; }
+        } catch (Throwable ignored) { }
+    }
     private void retroHint(String p) {
         long now = System.currentTimeMillis(); boolean ch = false;
         for (Live o : new ArrayList<>(engine.ordered())) {
