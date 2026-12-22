@@ -130,6 +130,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         if (e == null || e.getPackageName() == null) return;
         String p = e.getPackageName().toString();
         if (p.equals("com.instagram.android")) try { igEvent(e); } catch (Throwable t) { Feeds.log("ig event FAILED: " + t); }
+        if (Feeds.WATCH_TAPS.matcher(p).find() && (e.getEventType() == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED || e.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED)) { snapPkg = p; H.removeCallbacks(snapRun); H.postDelayed(snapRun, 400); }
         if (e.getEventType() == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) { try { a11yNotification(e, p); } catch (Throwable ignored) { } return; }
         if (e.getEventType() == AccessibilityEvent.TYPE_VIEW_CLICKED) {
             if (Feeds.WATCH_TAPS.matcher(p).find()) Feeds.log("tap event from " + p + ": class=" + e.getClassName() + " text=" + e.getText() + " desc=" + e.getContentDescription() + " source=" + (e.getSource() != null));
@@ -203,58 +204,79 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
     // ---------- Instagram's Close Friends button sends no tap signal at all (seen on a real phone), so Liquid Notch catches that tap itself ----------
     // While the share screen is showing, an invisible catcher sits exactly over the Close Friends button (nothing else). Tapping it notes
     // "Close Friends", takes the catcher away and taps Instagram's own button at the same spot, so sharing works exactly as before.
-    private View cfGuard; private android.graphics.Rect cfRect;
-    private static final String CF_ID = "com.instagram.android:id/close_friends_story_share_shortcut_button";
+    // Both share buttons get a catcher (Your story sends no signal either), so the island always knows which one you chose.
+    private static final String CF_ID = "com.instagram.android:id/close_friends_story_share_shortcut_button", YS_ID = "com.instagram.android:id/your_story_share_shortcut_button";
+    private static final String[][] IG_BUTTONS = {{CF_ID, "close friends", "Close Friends"}, {YS_ID, "your story", "Your story"}};
+    private final java.util.Map<String, View> igGuards = new java.util.HashMap<>(); private final java.util.Map<String, android.graphics.Rect> igRects = new java.util.HashMap<>();
+    private long igPauseUntil; private boolean igShareScreen;
     private final Runnable igComposer = () -> {
         try {
-            if (!P.b("igCatch")) { cfGuardOff(); return; }
+            if (!P.b("igCatch") || System.currentTimeMillis() < igPauseUntil) { if (!P.b("igCatch")) cfGuardOff(); return; }
             android.view.accessibility.AccessibilityNodeInfo root = getRootInActiveWindow();
-            android.graphics.Rect r = null;
-            if (root != null && "com.instagram.android".contentEquals(root.getPackageName() == null ? "" : root.getPackageName())) {
-                java.util.List<android.view.accessibility.AccessibilityNodeInfo> l = root.findAccessibilityNodeInfosByViewId(CF_ID);
-                if (l == null || l.isEmpty()) { l = root.findAccessibilityNodeInfosByText("Close Friends"); if (l != null) for (java.util.Iterator<android.view.accessibility.AccessibilityNodeInfo> it = l.iterator(); it.hasNext(); ) { android.view.accessibility.AccessibilityNodeInfo n = it.next(); if (!n.isClickable() && (n.getParent() == null || !n.getParent().isClickable())) it.remove(); } }
-                if (l != null) for (android.view.accessibility.AccessibilityNodeInfo n : l) {
-                    android.view.accessibility.AccessibilityNodeInfo b = n.isClickable() ? n : n.getParent();
-                    if (b != null && b.isVisibleToUser()) { r = new android.graphics.Rect(); b.getBoundsInScreen(r); if (r.width() < 40 || r.height() < 40 || r.width() > 900) r = null; else break; }
+            boolean ig = root != null && "com.instagram.android".contentEquals(root.getPackageName() == null ? "" : root.getPackageName());
+            boolean any = false;
+            for (String[] b : IG_BUTTONS) {
+                android.graphics.Rect r = null;
+                if (ig) {
+                    java.util.List<android.view.accessibility.AccessibilityNodeInfo> l = root.findAccessibilityNodeInfosByViewId(b[0]);
+                    if (l != null) for (android.view.accessibility.AccessibilityNodeInfo n : l) if (n.isVisibleToUser()) { r = new android.graphics.Rect(); n.getBoundsInScreen(r); if (r.width() < 40 || r.height() < 40 || r.width() > 900) r = null; else break; }
                 }
+                if (r == null) { guardOff(b[0]); continue; }
+                any = true;
+                if (igGuards.containsKey(b[0]) && r.equals(igRects.get(b[0]))) continue;
+                guardOff(b[0]); placeGuard(b, r);
             }
-            if (r == null) { cfGuardOff(); return; }
-            if (cfGuard != null && r.equals(cfRect)) return;
-            cfGuardOff(); cfRect = r;
-            View g = new View(this);
-            g.setOnTouchListener((v, ev) -> {
-                if (ev.getActionMasked() != android.view.MotionEvent.ACTION_UP) return true;
-                final float x = ev.getRawX(), y = ev.getRawY();
-                String a = Feeds.clicked("com.instagram.android", "close friends", ""); Feeds.log("ig Close Friends tap CAUGHT at " + (int) x + "," + (int) y + " -> " + a);
-                cfGuardOff(); H.postDelayed(() -> tapAt(x, y), 120); H.post(() -> retroHint("com.instagram.android"));
-                return true;
-            });
-            WindowManager.LayoutParams p = new WindowManager.LayoutParams(r.width(), r.height(), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT);
-            p.gravity = Gravity.TOP | Gravity.LEFT; p.x = r.left; p.y = r.top;
-            if (Build.VERSION.SDK_INT >= 28) p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-            wm.addView(g, p); cfGuard = g; Feeds.log("ig share screen: Close Friends catcher placed at " + r.toShortString());
-            H.removeCallbacks(this.cfGuardTimeout); H.postDelayed(this.cfGuardTimeout, 120000);
+            if (any && !igShareScreen) { Feeds.hintUsed("com.instagram.android"); Feeds.log("ig share screen opened: a new share, the last choice is forgotten"); }   // a new share starts: nothing left over from the last one
+            igShareScreen = any;
         } catch (Throwable t) { Feeds.log("ig catcher FAILED: " + t); cfGuardOff(); }
     };
+    private void placeGuard(final String[] b, android.graphics.Rect r) {
+        View g = new View(this);
+        g.setOnTouchListener((v, ev) -> {
+            if (ev.getActionMasked() != android.view.MotionEvent.ACTION_UP) return true;
+            final float x = ev.getRawX(), y = ev.getRawY();
+            String a = Feeds.clicked("com.instagram.android", b[1], ""); Feeds.log("ig " + b[2] + " tap CAUGHT at " + (int) x + "," + (int) y + " -> " + a);
+            igPauseUntil = System.currentTimeMillis() + 2500; cfGuardOff();   // out of the way while the tap goes on to Instagram (and not caught a second time)
+            H.postDelayed(() -> tapAt(x, y, b[0]), 120); H.post(() -> retroHint("com.instagram.android"));
+            return true;
+        });
+        WindowManager.LayoutParams p = new WindowManager.LayoutParams(r.width(), r.height(), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT);
+        p.gravity = Gravity.TOP | Gravity.LEFT; p.x = r.left; p.y = r.top;
+        if (Build.VERSION.SDK_INT >= 28) p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        try { wm.addView(g, p); igGuards.put(b[0], g); igRects.put(b[0], r); Feeds.log("ig " + b[2] + " catcher placed at " + r.toShortString()); } catch (Throwable t) { Feeds.log("ig catcher not placed: " + t); }
+        H.removeCallbacks(this.cfGuardTimeout); H.postDelayed(this.cfGuardTimeout, 120000);
+    }
     private final Runnable cfGuardTimeout = this::cfGuardOff;
-    private void cfGuardOff() { if (cfGuard != null) { try { wm.removeView(cfGuard); } catch (Throwable ignored) { } cfGuard = null; cfRect = null; } }
+    private void guardOff(String id) { View g = igGuards.remove(id); igRects.remove(id); if (g != null) try { wm.removeView(g); } catch (Throwable ignored) { } }
+    private void cfGuardOff() { for (String[] b : IG_BUTTONS) guardOff(b[0]); }
     /** a real tap at a spot on the screen (Instagram's own button gets it, as if the catcher was never there) */
-    private void tapAt(float x, float y) {
+    private void tapAt(float x, float y, final String id) {
         try {
             android.graphics.Path path = new android.graphics.Path(); path.moveTo(x, y);
             android.accessibilityservice.GestureDescription g = new android.accessibilityservice.GestureDescription.Builder().addStroke(new android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 50)).build();
             boolean ok = dispatchGesture(g, new GestureResultCallback() {
-                @Override public void onCancelled(android.accessibilityservice.GestureDescription d) { Feeds.log("ig tap pass-on cancelled: clicking the button instead"); clickCfButton(); }
+                @Override public void onCancelled(android.accessibilityservice.GestureDescription d) { Feeds.log("ig tap pass-on cancelled: clicking the button instead"); clickButton(id); }
             }, null);
-            if (!ok) clickCfButton();
-        } catch (Throwable t) { clickCfButton(); }
+            if (!ok) clickButton(id);
+        } catch (Throwable t) { clickButton(id); }
     }
-    private void clickCfButton() {
+    private void clickButton(String id) {
         try { android.view.accessibility.AccessibilityNodeInfo root = getRootInActiveWindow(); if (root == null) return;
-            for (android.view.accessibility.AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByViewId(CF_ID)) { n.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK); Feeds.log("ig Close Friends clicked for you"); return; }
+            for (android.view.accessibility.AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByViewId(id)) { n.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK); Feeds.log("ig button clicked for you: " + id); return; }
         } catch (Throwable ignored) { }
     }
+    private final Runnable blankAgain = () -> { forceRebuild = true; render(); };
+    /** the last screen of an app that shares / uploads (what is ticked, its title), kept 90 s: when the app says nothing about your tap, this does */
+    private String snapPkg = "";
+    private final Runnable snapRun = () -> {
+        try {
+            android.view.accessibility.AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root == null || root.getPackageName() == null || !snapPkg.contentEquals(root.getPackageName())) return;
+            StringBuilder sb = new StringBuilder(); collectText(root, sb, new int[]{0}); collectTicked(root, sb, new int[]{0});
+            Feeds.snapshot(snapPkg, sb.toString());
+        } catch (Throwable ignored) { }
+    };
     private void retroHint(String p) {
         long now = System.currentTimeMillis(); boolean ch = false;
         for (Live o : new ArrayList<>(engine.ordered())) {
@@ -470,6 +492,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
             l.until = Math.max(l.until, want);
         }
         boolean changed = engine.put(l);
+        if (engine.blank() && engine.justNew(l)) H.postDelayed(blankAgain, 1000L * Math.max(8, P.i("animSec")) + 700);   // shown on the blank page for its time, then blank again
         if (!changed) return;
         if (l.until > 0 || l.type == Live.CALL || l.type == Live.ALARM || (l.type == Live.MUSIC && l.playing) || l.type == Live.TIMER || l.type == Live.PROGRESS) { autoHidden = false; }
         if (alert) {
@@ -494,7 +517,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         boolean fgHide = P.b("hideFg");
         boolean blank = engine.blank();
         for (Live l : engine.ordered()) {
-            if (blank && l.type > Live.QUICK && !Engine.popup(l)) continue;   // the blank page: only calls, open panels and passing pop-ups
+            if (blank && l.type > Live.QUICK && !Engine.popup(l) && !engine.justNew(l)) continue;   // the blank page: calls, open panels, pop-ups and anything that just arrived (a new notification always shows)
             if (fgHide && (l.type == Live.NOTIF || l.type == Live.MUSIC) && l.pkg.equals(fgPkg)) continue;
             out.add(l);
         }
@@ -618,6 +641,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         int top = notch ? 0 : (cutCy > 0 ? Math.round(cutCy - H0 / 2f) : Ui.dp(8));
         int max = Math.max(0, (screenW - lp.width) / 2);
         lp.x = Math.max(-max, Math.min(max, Math.round(cutCx) + Ui.dp(P.i("x")))); lp.y = Math.max(-island.pad, top + Ui.dp(P.i("y")) - island.pad);
+        if (screenW > 0) { int cx = Math.round(1000f * (0.5f + (Math.round(cutCx) + Ui.dp(P.i("x"))) / (float) screenW)); cx = Math.max(0, Math.min(1000, cx)); if (Math.abs(cx - P.i("islCx")) > 3) P.put("islCx", cx); }   // where the island really sits, for the app's preview
         if (shown) try { wm.updateViewLayout(island, lp); } catch (Throwable ignored) { }
     }
     @Override public void windowSize(int w, int h) {

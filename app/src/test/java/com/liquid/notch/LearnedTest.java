@@ -73,6 +73,32 @@ public class LearnedTest {
         assertEquals("wa_message", Feeds.anim("com.whatsapp", "", "msg", "Asha", "are you there?", "are you there?", "Asha", ""));
         Feeds.hintUsed("com.whatsapp");
     }
+    @Test public void instagramRealPhone() {   // from a real phone's log
+        String ig = "com.instagram.android";
+        Feeds.rulesForTest("[]", null, null);
+        Feeds.hintUsed(ig); assertEquals("ig_story", Feeds.clicked(ig, "Share Share Share  id share story button", "Story settings Add to highlight Share"));   // was taken for a highlight
+        Feeds.hintUsed(ig); assertEquals("ig_close_friends", Feeds.clicked(ig, "close friends", ""));
+        assertEquals("ig_close_friends", Feeds.progressAnim(ig, "ig_posting_status|posting…", "Media uploading…", ""));
+        assertEquals("ig_close_friends", Feeds.anim(ig, "ig_posting_status|posting…", null, "Story uploaded!", "", null, "", ""));
+        Feeds.hintUsed(ig); assertEquals("ig_story", Feeds.clicked(ig, "your story", ""));
+        assertEquals("ig_story", Feeds.anim(ig, "ig_posting_status|posting…", null, "Story uploaded!", "", null, "", ""));
+        Feeds.hintUsed(ig); assertEquals("upload", Feeds.progressAnim(ig, "ig_posting_status|posting…", "Media uploading…", ""));
+    }
+    @Test public void theScreenYouSharedFrom() {
+        Feeds.rulesForTest("[]", null, null); long now = System.currentTimeMillis();
+        String[][] t = {
+            {"com.snapchat.android", "Send To Best Friends ✓My Story Spotlight Send", "sc_story"},
+            {"com.snapchat.android", "Send To ✓Spotlight My Story Send", "sc_spotlight"},
+            {"com.whatsapp", "My status Who can see my status ✓My contacts Send", "wa_status"},
+            {"com.google.android.youtube", "Add details Upload video Title Visibility", "gyt_upload"},
+            {"org.telegram.messenger", "Who can view this story ✓Everyone Post Story", "tg_story"},
+            {"com.instagram.android", "Your story Close Friends Share to", ""},          // Instagram: the catcher decides, never a guess
+        };
+        for (String[] x : t) { Feeds.hintUsed(x[0]); Feeds.snapshotForTest(x[0], x[1], now); assertEquals(x[0], x[2], Feeds.fromScreen(x[0])); Feeds.hintUsed(x[0]); }
+        Feeds.snapshotForTest("com.snapchat.android", "Send To ✓My Story", now - 120000L);
+        assertEquals("", Feeds.fromScreen("com.snapchat.android"));                           // too long ago
+        assertTrue(!Feeds.tapsJson().contains("\"t\":\"send"));                         // a screen is not a tap you made
+    }
     @Test public void shareSheetTickedRow() {
         Feeds.hintUsed("com.instagram.android");
         Feeds.clicked("com.instagram.android", "Share", "Share Your story Close Friends Send ✓Close Friends 12 people");
@@ -100,7 +126,7 @@ public class LearnedTest {
         String js = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(System.getProperty("user.dir"), "src", "main", "assets", "ui", "where.js")), "UTF-8");
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("// ICONS\\d*: (.*)").matcher(src); int n = 0;
         while (m.find()) for (String a : m.group(1).trim().split("\\s+")) { n++; org.junit.Assert.assertTrue("the guide has no " + a, js.contains("\"" + a + "\":{")); }
-        assertEquals(315, n);
+        assertEquals(340, n);
     }
     @Test public void learnedWinsTheWholePipeline() {
         Feeds.rulesForTest(RULES, null, null);

@@ -368,8 +368,8 @@ final class Feeds {
             {"com\\.google\\.android\\.gm$", "gm_mail"}, {"com\\.google\\.android\\.apps\\.docs", "gd_share"}, {"com\\.google\\.android\\.apps\\.photos", "gp_memories"},
             {"com\\.google\\.android\\.apps\\.nbu\\.files", "gf_clean"}, {"com\\.google\\.android\\.apps\\.(meetings|tachyon)", "gmeet_call"}, {"com\\.google\\.android\\.calendar", "gcal_event"},
             {"com\\.google\\.android\\.apps\\.tasks", "gtasks_done"}, {"com\\.google\\.android\\.keep", "gkeep_reminder"}, {"com\\.google\\.android\\.apps\\.maps", "map"},
-            {"com\\.android\\.vending", "gplay_update"}, {"com\\.google\\.android\\.apps\\.bard", "gemini_reply"}, {"com\\.google\\.android\\.apps\\.youtube\\.music", "music_note"},
-            {"com\\.google\\.android\\.youtube", "video"}, {"com\\.google\\.android\\.dialer", "contact"}, {"com\\.flow\\.mobile|emochi", "emochi_reply"}, {"com\\.janitor\\.ai|janitorai", "janitor_reply"},
+            {"com\\.android\\.vending", "gplay_update"}, {"com\\.google\\.android\\.apps\\.bard", "gemini_reply"}, {"com\\.openai|com\\.anthropic|ai\\.perplexity|com\\.microsoft\\.copilot|com\\.deepseek|ai\\.x\\.grok|ai\\.mistral|com\\.facebook\\.stella|com\\.meta\\.ai", "ai"}, {"com\\.google\\.android\\.apps\\.youtube\\.music", "music_note"},
+            {"com\\.google\\.android\\.youtube", "yt_video"}, {"com\\.reddit|reddit", "rd_trending"}, {"com\\.google\\.android\\.dialer", "contact"}, {"com\\.flow\\.mobile|emochi", "emochi_reply"}, {"com\\.janitor\\.ai|janitorai", "janitor_reply"}, {"com\\.hiwaifu\\.app|hiwaifu", "waifu_reply"}, {"ai\\.moescape|moescape", "moe_reply"},
             {"whatsapp", "wa_message"},
             {"whatsapp|telegram|messenger|orca|signal|thoughtcrime|messaging|mms|sms|discord|slack|teams|viber|line\\.android|kakao|wechat|tencent.mm|snapchat", "message"},
             {"gmail|outlook|mail|yahoo.mobile|protonmail|spark", "email"},
@@ -425,13 +425,46 @@ final class Feeds {
             {"com\\.google\\.android\\.(apps\\.nbu\\.paisa|apps\\.walletnfcrel)", "",
                     "received|credited|sent you|got (₹|rs|\\$)|cashback|reward", "gpay_received", "paid|debited|sent (₹|rs|\\$)|payment (of|to)", "coin_out", "boarding pass|flight", "boarding"},
             {"com\\.google\\.android\\.youtube$", "",
-                    "uploaded a (new )?(video|short)|new video|posted a (video|short)|premier", "video", "uploading|upload (complete|failed|paused)|processing|your (video|short) (is|was|has been) (uploaded|published|live)|finish(ed)? uploading", "gyt_upload",
-                    "downloading|download|offline|saved", "gyt_download", "is live|live now|streaming", "live", "commented|replied|comment", "comment"},
+                    "uploading|upload (complete|failed|paused)|processing|your (video|short) (is|was|has been) (uploaded|published|live)|finish(ed)? uploading", "gyt_upload",
+                    "downloading|downloaded|download|offline|saved to", "gyt_download",
+                    "[\\d,.]+k? (new )?subscribers|subscriber milestone|new subscribers?|subscribed to (you|your channel)|[\\d,.]+k? views|milestone|reached [\\d,.]+", "yt_milestone",
+                    "hearted|❤|liked your comment|likes? on your comment|people liked", "yt_heart",
+                    "replied|reply|mentioned you|responded|commented|comment", "yt_reply",
+                    "premier", "yt_premiere",
+                    "is live|live now|went live|going live|streaming|livestream|\\blive\\b", "yt_live",
+                    "\\bshorts?\\b", "yt_short",
+                    "posted (a |an )?(new )?video|uploaded|new video|recommended|for you|watch", "yt_video",
+                    "posted|poll|community|new post", "yt_post"},
+            {"reddit", "",
+                    "upvotes?|karma|awards?|awarded", "rd_upvote", "replied|reply|commented|mentioned you|u/\\S+ said", "comment", "trending|popular|recommended|you might like|hot in|new in r/|r/", "rd_trending"},
+            {"com\\.linkedin", "",
+                    "viewed your profile|profile views?|appeared in [\\d,]+ searches|searched for you|who.s viewed", "li_profile_view",
+                    "\\bjobs?\\b|hiring|apply|applicants?|recruiter|application", "li_job"},
             {"com\\.google\\.android\\.apps\\.youtube\\.music", "", "downloading|download|offline", "gyt_download"},
             {"com\\.google\\.android\\.dialer", "", "call screen|screened|spam|suspected", "gphone_screen", "voicemail", "voicemail", "missed", "missed_call"},
+            {"com\\.openai\\.chatgpt|com\\.anthropic\\.claude|ai\\.perplexity|com\\.microsoft\\.copilot|com\\.deepseek|ai\\.x\\.grok|ai\\.mistral|com\\.facebook\\.stella|com\\.meta\\.ai|com\\.google\\.android\\.apps\\.bard", "",   // AI assistants (ChatGPT, Claude, Gemini, Perplexity, Copilot, DeepSeek, Grok, Le Chat, Meta AI): what finished
+                    "deep research|research (report|is ready|complete|done|finished)|report is ready|\\bsources\\b", "ai_research",
+                    "\\bvideos?\\b|\\bsora\\b|\\bveo\\b", "ai_video",
+                    "images?|pictures?|photos?|drawing|artwork|imagine|\\bart\\b", "ai_image",
+                    "\\bcode\\b|coding|pull request|\\bpr\\b|commit|\\bbuild\\b|deploy|codex|claude code|\\brepo\\b|branch|tests? (passed|failed)", "ai_code",
+                    "tasks?\\b|scheduled|routines?|reminder|summary is ready|daily|briefing|\\bagent\\b|finished working|done working|completed|is done", "ai_task"},
             {"com\\.google\\.android\\.googlequicksearchbox|com\\.google\\.android\\.apps\\.bard", "", "gemini|response|replied|answer|ready", "gemini_reply"},
             {"com\\.flow\\.mobile|emochi", "emochi_reply",
                     "image|picture|photo|selfie|\\bpics?\\b|drew|generated|art\\b", "emochi_image"},
+            {"ai\\.moescape|moescape", "moe_reply",   // Moescape: "/image you" makes pictures, the film button makes a video
+                    "energy (is )?(full|refilled|restored|recharged)|energy refill", "full_charge",
+                    "\\d+ ?% off|discount|\\bsale\\b|premium|subscri|limited.time|special offer|\\bdeals?\\b", "sale",
+                    "mochi|crystals?|daily (reward|bonus|gift|check.?in|login)|check.?in|claim (your )?|free (mochi|crystals|energy)|rewards?\\b", "gift",
+                    "group|room|\\b\\d+ (characters|members?)\\b|everyone in|mentioned you|tagged you", "moe_group",
+                    "video|clip|animat", "moe_video",
+                    "voice (message|reply|note)|audio|sent (you )?a voice|music|song|track|🎤|🔊|🎙|🎵|🎶", "moe_voice",
+                    "sent (you )?(a |an )?(new )?(image|picture|photo|selfie|pic)|(images?|pictures?|art|artwork|creation|fan ?art) (is |are )?(ready|done|finished)|generation (is )?(complete|done|finished)|generated (an? )?(image|picture)|^\\W*\\[?(image|picture|photo)s?\\]?\\W*$|📷|🖼|📸", "moe_image"},
+            {"com\\.hiwaifu\\.app|hiwaifu", "waifu_reply",
+                    "energy (is )?(full|refilled|restored|recharged)|energy refill", "full_charge",
+                    "\\d+ ?% off|discount|\\bsale\\b|premium|subscri|limited.time|special offer|\\bdeals?\\b", "sale",
+                    "mochi|crystals?|daily (reward|bonus|gift|check.?in|login)|check.?in|claim (your )?|free (mochi|crystals|energy)|rewards?\\b", "gift",
+                    "group|room|\\b\\d+ (characters|members?)\\b|interacting with|everyone in", "waifu_group",
+                    "sent (you )?(a |an )?(new )?(image|picture|photo|selfie|pic)|^\\W*\\[?(image|picture|photo)\\]?\\W*$|^\\W*(image|picture|photo)\\W*$|mood (picture|pic|image|photo)|scene from|new scene|drew you|generated (an? )?(image|picture)|📷|🖼|📸", "waifu_image"},   // only a picture actually sent, not a character talking about one
             {"com\\.janitor\\.ai|janitorai", "janitor_reply",
                     "new (story|stories|character|bot|world|chapter)|trending|for you|recommended|check out|just (created|published|launched)|creators? you follow|popular", "janitor_story"},
             {"com\\.instagram\\.android", "ig_dm",
@@ -596,7 +629,15 @@ final class Feeds {
         String wl = who.toLowerCase(Locale.US);
         if (!wl.isEmpty() && b.startsWith(wl + " ")) b = b.substring(wl.length() + 1);
         else { int sp = wl.indexOf(' '); if (sp > 1 && b.startsWith(wl.substring(0, sp) + " ")) b = b.substring(sp + 1); }
-        if (p.matches(".*(com\\.flow\\.mobile|emochi|com\\.janitor\\.ai|janitorai).*")) return appFeature(pkg, "", body);
+        if (p.matches(".*(com\\.flow\\.mobile|emochi|com\\.janitor\\.ai|janitorai|com\\.hiwaifu\\.app|hiwaifu|ai\\.moescape|moescape).*")) {
+            String f = appFeature(pkg, "", body);
+            if (f.matches("gift|sale|full_charge")) f = appFeature(pkg, "", "");   // a character mentioning a gift is still a character talking
+            // a HiWaifu room ("haha · 4 Member"): the message comes with the room's name, not the character's
+            if (f.equals("waifu_reply") && !c.isEmpty() && !c.equalsIgnoreCase(who)) return "waifu_group";
+            // Moescape: in a scene with several characters, someone other than the chat's own character speaks (Kushina in "Ai Hoshino")
+            if (f.equals("moe_reply") && !c.isEmpty() && !who.isEmpty() && !c.equalsIgnoreCase(who)) return "moe_group";
+            return f;
+        }
         if (SMS_APP.matcher(p).find() && (businessSender(who) || businessSender(c))) {   // a shop's or a bank's text: its words tell what happened
             String hit = anim(pkg, category, "", body); return hit.isEmpty() || "message".equals(hit) ? "sms" : hit;
         }
@@ -734,16 +775,16 @@ final class Feeds {
             {"com\\.google\\.android\\.googlequicksearchbox", "^74\\||news & stories", "news"}, {"com\\.google\\.android\\.googlequicksearchbox", "^75\\||sports", "trophy"},
             {"com\\.google\\.android\\.googlequicksearchbox", "gemini|convmode|chat responses", "gemini_reply"}, {"com\\.google\\.android\\.googlequicksearchbox", "download", "@dl"},
             {"com\\.google\\.android\\.googlequicksearchbox", "screenshot", "screenshot"},
-            {"com\\.google\\.android\\.youtube$", "^1\\||subscriptions", "video"}, {"com\\.google\\.android\\.youtube$", "^2\\||livestreams", "live"}, {"com\\.google\\.android\\.youtube$", "^3\\||comments and replies", "comment"},
+            {"com\\.google\\.android\\.youtube$", "^1\\||subscriptions", "@yt:yt_video"}, {"com\\.google\\.android\\.youtube$", "^2\\||livestreams", "@yt:yt_live"}, {"com\\.google\\.android\\.youtube$", "^3\\||comments and replies", "@yt:yt_reply"},
             {"com\\.google\\.android\\.youtube$", "^10\\||sent from tv", "cast"}, {"com\\.google\\.android\\.youtube$", "^11\\||sharing and messages", "share"}, {"com\\.google\\.android\\.youtube$", "^12\\||requested updates", "bell_badge"},
             {"com\\.google\\.android\\.youtube$", "offline|download", "gyt_download"}, {"com\\.google\\.android\\.youtube$", "upload", "gyt_upload"},
             {"com\\.google\\.android\\.dialer", "missed_call|missed calls", "missed_call"}, {"com\\.google\\.android\\.dialer", "voicemail", "voicemail"},
             {"com\\.google\\.android\\.apps\\.messaging", "bugle_broadcast|background tasks", "sync"},
             {"com\\.netflix\\.mediaclient", "download", "download"}, {"com\\.netflix\\.mediaclient", "playback", "tv"}, {"com\\.netflix\\.mediaclient", "mdx|cast", "cast"}, {"com\\.netflix\\.mediaclient", "game", "game"},
             {"com\\.tumblr", "^answer|^ask\\||^replies", "comment"}, {"com\\.tumblr", "^notes|conversational_notes", "like"}, {"com\\.tumblr", "^followers", "follow"}, {"com\\.tumblr", "^uploads", "upload"},
-            {"com\\.anthropic\\.claude", "voice_mode", "mic_on"}, {"com\\.anthropic\\.claude", "routines|scheduled", "reminder"}, {"com\\.anthropic\\.claude", ".", "ai"},
+            {"com\\.anthropic\\.claude", "voice_mode", "mic_on"}, {"com\\.anthropic\\.claude", ".", "@yt:ai"},
             {"com\\.openai\\.chatgpt", "image_gen", "photo"}, {"com\\.openai\\.chatgpt", "jawbone|tasks", "todo"}, {"com\\.openai\\.chatgpt", "group_chats", "message"}, {"com\\.openai\\.chatgpt", "health", "heart_rate"},
-            {"com\\.openai\\.chatgpt", ".", "ai"},
+            {"com\\.openai\\.chatgpt", ".", "@yt:ai"},
             {"deskclock|alarmclock|\\.clock", "timer_notification|timer notifications|^timer", "hourglass"}, {"deskclock|alarmclock|\\.clock", "stopwatch", "stopwatch"},
             {"deskclock|alarmclock|\\.clock", "next\\.alarm|upcoming alarm", "alarm_clock"}, {"deskclock|alarmclock|\\.clock", "default_city|world clock", "timezone"},
             {"weather", "rain", "umbrella"}, {"soundrecorder|recorder", "recorderservice|audio recording|recording", "mic_on"},
@@ -766,6 +807,7 @@ final class Feeds {
         for (int i = 0; i < CHANNELS.length; i++) {
             if (!CH_P[i][0].matcher(p).find() || !CH_P[i][1].matcher(chan).find()) continue;
             String a = CHANNELS[i][2];
+            if (a.startsWith("@yt:")) { String f = appFeature(pkg, title, text); return f.isEmpty() ? a.substring(4) : f; }   // YouTube, ChatGPT, Claude: the words pick the kind (a Short, a research report, an image), the channel the fallback
             return a.startsWith("@") ? resolve(a, p, t) : a;
         }
         return "";
@@ -807,19 +849,45 @@ final class Feeds {
     /** remember what an upload that starts in the next minutes is: the button you tapped and the screen it was on */
     /** adb logcat -s LiquidNotch : what Liquid Notch saw and decided (taps, Instagram's notifications) */
     static void log(String m) { try { android.util.Log.i("LiquidNotch", m); } catch (Throwable ignored) { } }
-    static String clicked(String pkg, String label, String screen) {
+    static String clicked(String pkg, String label, String screen) { return clicked(pkg, label, screen, true); }
+    // ---------- the screen you were last on in an app (its title, what is ticked / selected, its button ids): when an app does not report your tap
+    // (Instagram's share buttons did not, on a real phone), the screen you shared from still says what it was ----------
+    private static final java.util.Map<String, Object[]> SNAP = new java.util.HashMap<>();
+    static void snapshot(String pkg, String screen) { if (pkg != null && screen != null && !screen.trim().isEmpty()) synchronized (SNAP) { SNAP.put(pkg, new Object[]{screen, System.currentTimeMillis()}); } }
+    static void snapshotForTest(String pkg, String screen, long at) { synchronized (SNAP) { SNAP.put(pkg, new Object[]{screen, at}); } }
+    /** an upload from an app with no tap noticed: what its last screen (within 90 s) says. Ticked / selected rows first ("✓My Story"), then the screen's own title */
+    static String fromScreen(String pkg) {
+        if (pkg == null || !hint(pkg).isEmpty()) return "";
+        Object[] s; synchronized (SNAP) { s = SNAP.get(pkg); }
+        if (s == null || System.currentTimeMillis() - (Long) s[1] > 90000L) return "";
+        String sc = sp((String) s[0]), lc = sc.toLowerCase(Locale.US);
+        StringBuilder ticked = new StringBuilder(); java.util.regex.Matcher m = java.util.regex.Pattern.compile("✓\\s*(\\S+(?: \\S+)?)").matcher(sc); while (m.find()) ticked.append(' ').append(m.group(1));
+        String a = clicked(pkg, ("send" + ticked).trim(), sc, false);
+        if (a.isEmpty()) {   // the screen's title / its own words
+            if (pkg.equals("com.google.android.youtube") && lc.matches("(?s).*\\b(upload video|upload short|add details|create a short|uploading)\\b.*")) a = "gyt_upload";
+            else if (pkg.equals("org.telegram.messenger") && lc.matches("(?s).*\\b(post story|share story|who can view this story|story privacy)\\b.*")) a = "tg_story";
+            else if (pkg.equals("com.snapchat.android") && lc.matches("(?s).*\\bpost to spotlight\\b.*")) a = "sc_spotlight";
+            else if (pkg.startsWith("com.whatsapp") && lc.matches("(?s).*\\b(my status|add status|status privacy)\\b.*")) a = "wa_status";
+            if (!a.isEmpty()) synchronized (HINTS) { HINTS.put(pkg, new Object[]{a, System.currentTimeMillis()}); }
+        }
+        if (!a.isEmpty()) log("screen you shared from in " + pkg + " says -> " + a);
+        return a;
+    }
+    static String clicked(String pkg, String label, String screen, boolean record) {
         label = sp(label); screen = sp(screen);
         String l = label == null ? "" : label.toLowerCase(Locale.US).trim(), sc = screen == null ? "" : screen.toLowerCase(Locale.US);
         if (l.isEmpty()) return "";
-        synchronized (LAST_TAP) { LAST_TAP.put(pkg, new Object[]{l.length() > 60 ? l.substring(0, 60) : l, System.currentTimeMillis()}); }
+        if (record) synchronized (LAST_TAP) { LAST_TAP.put(pkg, new Object[]{l.length() > 60 ? l.substring(0, 60) : l, System.currentTimeMillis()}); }
         String a = "";
         if (pkg.equals("com.instagram.android")) {
             if (l.matches("(?s).*(close friends|close_friend|closefriend|besties|bestie_|best_friends|mejores amigos|amigos próximos|amis proches|enge freunde|amici più stretti|करीबी दोस्त|친한 친구|親しい友達|密友).*")) a = "ig_close_friends";   // its words, its view id (Instagram calls them "besties" inside), other languages
             else if (l.matches("(?s).*\\b(share|post|done|send)\\b.*") && sc.matches("(?s).*✓[^✓]*close friends.*")) a = "ig_close_friends";   // the share sheet: Close Friends was ticked
             else if (l.matches("(?s).*\\b(share|post|done|send)\\b.*") && sc.matches("(?s).*✓[^✓]*your story.*")) a = "ig_story";
             else if (l.matches("(?s).*\\b(your story|share to (your )?story|add to (your )?story)\\b.*|^story$")) a = "ig_story";
+            else if (l.matches("(?s).*\\bshare story button\\b.*|.*share_story_button.*")) a = "ig_story";   // the story editor's own Share: a story (Close Friends only when ticked, above)
+            else if (l.contains("highlight")) a = "ig_highlight";
             else if (l.matches("(?s).*\\b(share|post|done)\\b.*")) {
-                a = sc.matches("(?s).*\\bclose friends\\b.*") && sc.matches("(?s).*\\baudience\\b.*") ? "ig_close_friends" : sc.matches("(?s).*\\bnew reel\\b.*|.*\\breel\\b.*") ? "ig_reel" : sc.matches("(?s).*\\bnew note\\b.*") ? "ig_note" : sc.contains("highlight") ? "ig_highlight" : sc.matches("(?s).*\\bnew post\\b.*") ? "ig_post" : "";
+                a = sc.matches("(?s).*\\bclose friends\\b.*") && sc.matches("(?s).*\\baudience\\b.*") ? "ig_close_friends" : sc.matches("(?s).*\\bnew reel\\b.*|.*\\breel\\b.*") ? "ig_reel" : sc.matches("(?s).*\\bnew note\\b.*") ? "ig_note" : sc.matches("(?s).*\\bnew post\\b.*") ? "ig_post" : "";
             }
         } else if (pkg.equals("com.snapchat.android")) {
             if (l.matches("(?s).*\\b(my story|add to story|post to story|send to story|story button|my story row)\\b.*")) a = "sc_story"; else if (l.contains("spotlight")) a = "sc_spotlight";
@@ -878,7 +946,7 @@ final class Feeds {
         if (p.contains("whatsapp")) return t.matches("(?s).*\\b(backup|backing up|restor\\w*)\\b.*") ? "sync" : resolve("@wamedia", p, t);
         if (p.matches(".*(facebook\\.orca|facebook\\.mlite|messenger).*")) return t.matches("(?s).*\\b(voice|audio)\\b.*") ? "ms_voice" : t.matches("(?s).*\\b(photo|image)s?\\b.*") ? "photo" : t.contains("video") ? "video" : "upload";
         String f = appFeature(pkg, title, text);
-        if (!f.isEmpty() && !f.equals("gm_mail") && !f.equals("gd_share") && !f.equals("emochi_reply") && !f.equals("janitor_reply")) return f;   // Drive upload, Photos backup, a Play Store update, an offline map…
+        if (!f.isEmpty() && !f.equals("gm_mail") && !f.equals("gd_share") && !f.equals("emochi_reply") && !f.equals("janitor_reply") && !f.equals("waifu_reply") && !f.equals("moe_reply")) return f;   // Drive upload, Photos backup, a Play Store update, an offline map…
         if (t.matches("(?s).*\\b(backup|backing up|syncing|sync)\\b.*")) return "sync";
         if (t.matches("(?s).*\\b(extract\\w*|compress\\w*|unzip\\w*|copying|moving|zipping)\\b.*")) return "file";
         if (t.matches("(?s).*\\b(print|printing)\\b.*")) return "printer";
@@ -889,6 +957,30 @@ final class Feeds {
     /** anim() for any notification: chat messages go through chatAnim(), everything else through the words */
     static String anim(String pkg, String category, String title, String text, String chatBody, String sender, String conv) { return anim(pkg, "", category, title, text, chatBody, sender, conv); }
     /** the channel decides first (what kind of notification it is), then chats by their content, then the app's own features, the words, the app */
+    /** AI character chat apps (HiWaifu, Moescape, Emochi, Janitor): their notifications are plain ones (no chat style), so the character,
+     *  the room and the message are read from the title and text however the app words them. Returns {who, conv, body} or null. */
+    static final java.util.regex.Pattern AI_CHAT = java.util.regex.Pattern.compile("com\\.hiwaifu\\.app|ai\\.moescape|com\\.flow\\.mobile|com\\.janitor\\.ai");
+    static final java.util.regex.Pattern AI_PROMO = java.util.regex.Pattern.compile("\\benergy (is )?(full|refilled|restored|recharged)|\\benergy refill|\\d+ ?% off|\\bdiscount|\\bsale\\b|\\bpremium\\b|\\bsubscri|\\blimited.time|\\bspecial offer|\\bmochi\\b|\\bcrystals?\\b|\\bdaily (reward|bonus|gift|check.?in|login)|\\bcheck.?in\\b|\\bclaim (your )?|\\bfree (mochi|crystals|energy)");
+    static String[] aiChat(String pkg, String title, String text) {
+        if (pkg == null || !AI_CHAT.matcher(pkg).find()) return null;
+        String t = title == null ? "" : sp(title).trim(), b = text == null ? "" : sp(text).trim(), who = t, conv = "";
+        if (t.isEmpty() && b.isEmpty()) return null;
+        if (AI_PROMO.matcher((t + " " + b).toLowerCase(Locale.US)).find()) return null;   // free Mochi, energy refilled, a sale: the app talking, not a character
+        // the app's own name as title ("Moescape", "HiWaifu: AI Chat"): the character is in the text, "Ai Hoshino: hey"
+        boolean appTitle = t.isEmpty() || t.toLowerCase(Locale.US).matches("(?s).*\\b(hiwaifu|moescape|emochi|janitor ?ai|new messages?|message)\\b.*") && !t.matches("(?s).*\\b(from|by)\\b.*");
+        java.util.regex.Matcher m;
+        if ((m = java.util.regex.Pattern.compile("(?i)^(?:new (?:message|reply) from|message from|reply from)\\s+(.{1,40}?)[:!.]?$").matcher(t)).find()) who = m.group(1).trim();
+        else if ((m = java.util.regex.Pattern.compile("(?i)^(.{1,40}?)\\s+(?:sent you\\b.*|sent (?:a|an) .*|replied(?: to you)?|messaged you|wrote|says|is typing.*)[:!.…]*$").matcher(t)).find()) who = m.group(1).trim();
+        else if (appTitle) who = "";
+        // "Name: message" in the text: the speaker; the title is then the chat or room (or the app)
+        if ((m = java.util.regex.Pattern.compile("^([^:\\n]{1,32}):\\s+(.+)$", java.util.regex.Pattern.DOTALL).matcher(b)).find() && !m.group(1).matches("(?i).*(https?|\\d{1,2}).*")) {
+            String sp2 = m.group(1).trim();
+            if (!appTitle && !who.isEmpty() && !who.equalsIgnoreCase(sp2)) conv = who;
+            who = sp2; b = m.group(2).trim();
+        }
+        if (who.isEmpty() && b.isEmpty()) return null;
+        return new String[]{who, conv, b.isEmpty() ? t : b};
+    }
     static String anim(String pkg, String chan, String category, String title, String text, String chatBody, String sender, String conv) {
         title = sp(title); text = sp(text); chatBody = sp(chatBody); sender = sp(sender); conv = sp(conv);
         String m = learned(pkg, chan, title, chatBody != null ? chatBody : text); if (!m.isEmpty()) return m;
@@ -907,7 +999,7 @@ final class Feeds {
         OWN_SHARE.put("com.snapchat.android", "sc_(story|spotlight|snap_photo|snap_video)");
         OWN_SHARE.put("org.telegram.messenger", "tg_story|upload|video|photo");
         OWN_SHARE.put("com.whatsapp", "wa_status|upload"); OWN_SHARE.put("com.whatsapp.w4b", "wa_status|upload");
-        OWN_SHARE.put("com.google.android.youtube", "gyt_(upload|download)|video|upload|download");
+        OWN_SHARE.put("com.google.android.youtube", "gyt_(upload|download)|upload|download");
     }
     static String ownShare(String pkg, String title, String text, String picked) {
         title = sp(title); text = sp(text);

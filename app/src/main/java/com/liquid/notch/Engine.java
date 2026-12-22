@@ -16,6 +16,8 @@ final class Engine {
     boolean put(Live l) {
         Live old = items.get(l.key);
         items.put(l.key, l);
+        // something new: a new notification, a new message in a chat already there, a new upload / download. The blank page lets it through
+        if (old == null || l.type == Live.NOTIF && l.posted > old.posted || l.type == Live.ALERT && l.posted > old.posted) freshAt.put(l.key, System.currentTimeMillis());
         // a NEW live activity (music starting, a download, a timer, plugging in …) comes to the front; swipe to go back to the one you had
         if (old == null && l.until <= 0 && swipeable(l) && l.type != Live.CHARGE && !blank()) pinned = l.key;   // on the blank page it stays blank
         return old == null || !old.sameAs(l);
@@ -83,6 +85,9 @@ final class Engine {
     static final String BLANK = "__blank__";
     static final Live BLANK_LIVE = new Live(BLANK, Live.IDLE);
     boolean blank() { return BLANK.equals(pinned); }
+    final java.util.Map<String, Long> freshAt = new java.util.HashMap<>();
+    /** on the blank page the newest thing still shows, for its full time (at least the animation time), then the island is blank again */
+    boolean justNew(Live l) { Long t = freshAt.get(l.key); return t != null && System.currentTimeMillis() - t < 1000L * Math.max(8, P.i("animSec")) + 500; }
 
     /** Swipe: bring the next (dir > 0) or previous item to the front. Goes round all of them (not just the first two), and the blank page after the last one. */
     Live cycle(int dir) {

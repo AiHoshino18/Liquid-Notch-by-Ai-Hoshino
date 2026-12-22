@@ -335,13 +335,46 @@ public class AllAnimationsTest {
             {"com.google.android.apps.nbu.paisa.user", "", "n", "Asha sent you ₹250", "Received", "gpay_received"},
             {"com.google.android.youtube", "x|uploads", "p", "Uploading", "My vlog", "gyt_upload"},
             {"com.google.android.youtube", "offlinenotifications|download notifications", "p", "Downloading", "1 video", "gyt_download"},
-            {"com.google.android.youtube", "1|subscriptions", "n", "MrBeast", "uploaded a video: I built a city", "video"},
+            {"com.google.android.youtube", "1|subscriptions", "n", "MrBeast", "uploaded a video: I built a city", "yt_video"},
             {"com.google.android.dialer", "phone_default|default", "n", "Call Screen", "Suspected spam call screened", "gphone_screen"},
             // ---- Emochi (com.flow.mobile) and Janitor ----
             {"com.flow.mobile", "fcm_fallback_notification_channel|miscellaneous", "n", "Hoshino", "Hey, I missed you!", "emochi_reply"},
             {"com.flow.mobile", "fcm_fallback_notification_channel|miscellaneous", "c", "Hoshino", "I drew a picture of us ✨", "emochi_image"},
             {"com.janitor.ai", "", "c", "Aria", "*smiles* Where were we?", "janitor_reply"},
             {"com.janitor.ai", "", "n", "New stories for you", "Trending in fantasy", "janitor_story"},
+            {"com.hiwaifu.app", "", "c", "Mira", "*leans closer* You came back… I remembered what you said yesterday.", "waifu_reply"},
+            {"com.hiwaifu.app", "", "n", "Mira sent you a photo", "A scene from your story", "waifu_image"},
+            {"com.hiwaifu.app", "", "n", "Tavern Room", "3 characters replied in your group room", "waifu_group"},
+            {"com.hiwaifu.app", "", "n", "Mira", "Hey, are you there?", "waifu_reply"},
+            {"com.hiwaifu.app", "", "c", "Yae Miko", "[Image]", "waifu_image"},
+            {"ai.moescape.android", "", "c", "Ai Hoshino", "Idol Ai Hoshino here, hello!!~ wink 😉", "moe_reply"},
+            {"ai.moescape.android", "", "n", "Ai Hoshino", "Your images are ready", "moe_image"},
+            {"ai.moescape.android", "", "n", "Ai Hoshino", "Your video is ready to watch", "moe_video"},
+            {"ai.moescape.android", "", "n", "Ai Hoshino", "Ai Hoshino sent you a voice message", "moe_voice"},
+            {"com.google.android.youtube", "", "n", "MrBeast uploaded: I Survived 100 Days", "", "yt_video"},
+            {"com.google.android.youtube", "", "n", "New Short from Kurzgesagt", "Why do we dream?", "yt_short"},
+            {"com.google.android.youtube", "", "n", "LofiGirl is live now", "lofi hip hop radio", "yt_live"},
+            {"com.google.android.youtube", "", "n", "Premiering now: Official Trailer", "", "yt_premiere"},
+            {"com.google.android.youtube", "", "n", "Ana replied to your comment", "\"same lol\"", "yt_reply"},
+            {"com.google.android.youtube", "", "n", "Veritasium hearted your comment", "", "yt_heart"},
+            {"com.google.android.youtube", "", "n", "Veritasium posted", "New poll: which is harder?", "yt_post"},
+            {"com.google.android.youtube", "", "n", "You have 1,000 subscribers!", "Keep it up", "yt_milestone"},
+            {"com.reddit.frontpage", "", "n", "Your post got 100 upvotes", "r/android", "rd_upvote"},
+            {"com.reddit.frontpage", "", "n", "Trending in r/android", "Pixel 11 leak", "rd_trending"},
+            {"com.linkedin.android", "", "n", "Ana viewed your profile", "", "li_profile_view"},
+            {"com.linkedin.android", "", "n", "5 new jobs for you", "Android Developer at Acme", "li_job"},
+            {"com.openai.chatgpt", "", "n", "ChatGPT", "Deep research complete: EV market report", "ai_research"},
+            {"com.openai.chatgpt", "", "n", "ChatGPT", "Your image is ready", "ai_image"},
+            {"ai.x.grok", "", "n", "Grok Imagine", "Your video is ready", "ai_video"},
+            {"com.anthropic.claude", "", "n", "Claude", "Task complete: Morning briefing", "ai_task"},
+            {"com.anthropic.claude", "", "n", "Claude Code", "Pull request ready, all tests passed", "ai_code"},
+            {"com.anthropic.claude", "", "n", "Claude", "Claude responded", "ai"},
+            {"com.deepseek.chat", "", "n", "DeepSeek", "New reply", "ai"},
+            {"ai.perplexity.app.android", "", "n", "Perplexity", "Your answer is ready", "ai"},
+            {"ai.moescape.android", "", "n", "Beach day", "3 characters replied in your group chat", "moe_group"},
+            {"ai.moescape.android", "", "c", "Ai Hoshino", "Yoohoo~! Good to see you again! What brings you around today?", "moe_reply"},
+            {"ai.moescape.android", "", "c", "Ai Hoshino", "Want to see a picture of me on stage?", "moe_reply"},
+            {"com.hiwaifu.app", "", "c", "Yae Miko", "📷 Photo", "waifu_image"},
     };
     /** never from a notification: the phone's own events (airplane mode, torch, battery…), shown by the island itself */
     static final String[] SYSTEM = ("airplane_on airplane_off dnd_on dnd_off torch_on torch_off hotspot bt_on bt_off location_on location_off nfc saver dark_mode light_mode rotation usb headset "
@@ -368,7 +401,7 @@ public class AllAnimationsTest {
     @Test public void all312AreCovered() throws Exception {
         String src = new String(Files.readAllBytes(Paths.get(System.getProperty("user.dir"), "..", "tools", "lively.src")), "UTF-8");
         Set<String> names = new LinkedHashSet<>(); Matcher m = Pattern.compile("// ICONS\\d*: (.*)").matcher(src); while (m.find()) for (String n : m.group(1).trim().split("\\s+")) names.add(n);
-        assertEquals(315, names.size());
+        assertEquals(340, names.size());
         Set<String> covered = new HashSet<>(); for (String[] c : CASES) covered.add(c[5]); for (String s : SYSTEM) covered.add(s);
         List<String> missing = new ArrayList<>(); for (String n : names) if (!covered.contains(n)) missing.add(n);
         assertTrue("no test for: " + missing, missing.isEmpty());

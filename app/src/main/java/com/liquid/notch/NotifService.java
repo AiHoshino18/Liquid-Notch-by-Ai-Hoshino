@@ -88,7 +88,7 @@ public class NotifService extends NotificationListenerService {
                 if (rm.getRanking(sbn.getKey(), r)) {
                     if (Build.VERSION.SDK_INT >= 26 && hiding(sbn.getPackageName()) && r.getChannel() != null) lowerNow(sbn.getPackageName(), r.getChannel());
                     android.os.Bundle bx = sbn.getNotification().extras;
-                    boolean keep = isOngoingKind(sbn) || wasProgress.containsKey(sbn.getKey()) || bx != null && (bx.getInt(Notification.EXTRA_PROGRESS_MAX, 0) > 0 || bx.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false));   // a quiet upload / download is still a live activity
+                    boolean keep = isOngoingKind(sbn) || wasProgress.containsKey(sbn.getKey()) || Feeds.AI_CHAT.matcher(sbn.getPackageName()).find() && r.getImportance() > android.app.NotificationManager.IMPORTANCE_NONE || bx != null && (bx.getInt(Notification.EXTRA_PROGRESS_MAX, 0) > 0 || bx.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false));   // a quiet upload / download is still a live activity
                     if (!keep && "com.instagram.android".equals(sbn.getPackageName()) && (r.getImportance() <= android.app.NotificationManager.IMPORTANCE_MIN || !P.b("notifSilent") && r.getImportance() < android.app.NotificationManager.IMPORTANCE_DEFAULT)) Feeds.log("Instagram notification SKIPPED: its channel is silent (importance " + r.getImportance() + ")");
                     if (!keep && (r.getImportance() <= android.app.NotificationManager.IMPORTANCE_MIN || !P.b("notifSilent") && r.getImportance() < android.app.NotificationManager.IMPORTANCE_DEFAULT)) return;
                     if (!r.matchesInterruptionFilter() && P.b("notifDnd")) pop = false;   // Do Not Disturb holds it back: it waits quietly in the shade, so no pop-up here either
@@ -117,6 +117,7 @@ public class NotifService extends NotificationListenerService {
 
     // ---------------- classify a notification ----------------
     void handle(StatusBarNotification s, boolean fresh) {
+        if (Feeds.AI_CHAT.matcher(s.getPackageName()).find()) Feeds.log("AI chat notification arrived from " + s.getPackageName() + ": \"" + s.getNotification().extras.getCharSequence(Notification.EXTRA_TITLE) + "\" / \"" + s.getNotification().extras.getCharSequence(Notification.EXTRA_TEXT) + "\" category=" + s.getNotification().category + " channel=" + s.getNotification().getChannelId() + " messages=" + (s.getNotification().extras.getParcelableArray(Notification.EXTRA_MESSAGES) != null) + " fresh=" + fresh);
         if ("com.instagram.android".equals(s.getPackageName())) Feeds.log("Instagram notification arrived: " + s.getNotification().extras.getCharSequence(Notification.EXTRA_TITLE) + " / " + s.getNotification().extras.getCharSequence(Notification.EXTRA_TEXT) + " progress " + s.getNotification().extras.getInt(Notification.EXTRA_PROGRESS) + "/" + s.getNotification().extras.getInt(Notification.EXTRA_PROGRESS_MAX) + " fresh=" + fresh);
         P.init(this);
         String pkg = s.getPackageName(); if (pkg.equals(getPackageName())) return;
@@ -189,11 +190,12 @@ public class NotifService extends NotificationListenerService {
             if (P.b("track") && (delivery || progressStyle || P.b("downloads"))) {
                 Live l = base("p:" + s.getKey(), Live.PROGRESS, s, title, text); l.chan = chan; l.max = max; l.progress = indet ? -1 : prog; if (max <= 0) { l.max = 0; l.progress = -1; }
                 if (P.b("fTransfer") && !delivery) l.extra = Feeds.direction(lc);
+                if (Feeds.WATCH_TAPS.matcher(pkg).find()) Feeds.fromScreen(pkg);   // no tap noticed: the screen you shared from decides
                 l.anim = Feeds.progressAnim(pkg, chan, title, text);
-                if (Feeds.WATCH_TAPS.matcher(pkg).find()) Feeds.log("upload/download " + pkg + " chan=" + chan + " \"" + title + "\" \"" + text + "\" " + prog + "/" + max + " last tap hint=" + Feeds.hint(pkg) + " -> " + l.anim);
+                if (Feeds.WATCH_TAPS.matcher(pkg).find() || Feeds.AI_CHAT.matcher(pkg).find()) Feeds.log("upload/download " + pkg + " chan=" + chan + " \"" + title + "\" \"" + text + "\" " + prog + "/" + max + " last tap hint=" + Feeds.hint(pkg) + " -> " + l.anim);
                 l.stalled = Feeds.stalled(lc);   // paused, waiting for the network: the animation goes grey
                 Live before0 = wasProgress.get(s.getKey());   // what it is stays for the whole upload / download: no switching between kinds (no flicker)
-                if (before0 != null && Feeds.learned(pkg, chan, title, text).isEmpty() && !Feeds.GENERIC.contains(before0.anim) && (Feeds.GENERIC.contains(l.anim) || !"ig_post".equals(before0.anim))) l.anim = before0.anim;   // only a plain "post" may still turn out to be a story or close friends   // the story / reel / Snap / file that is moving, its own colours fill in as it goes
+                if (before0 != null && Feeds.learned(pkg, chan, title, text).isEmpty() && !l.anim.equals(Feeds.hint(pkg)) && !Feeds.GENERIC.contains(before0.anim) && (Feeds.GENERIC.contains(l.anim) || !"ig_post".equals(before0.anim))) l.anim = before0.anim;   // only a plain "post" may still turn out to be a story or close friends   // the story / reel / Snap / file that is moving, its own colours fill in as it goes
                 l.sub = eta(s.getKey(), l.progress, l.max); if (l.sub.isEmpty()) l.sub = label(l.pkg);
                 wasProgress.put(s.getKey(), l); Feeds.saw(pkg, label(pkg), chan, title, text, l.anim, true); post(l);
             }
@@ -230,6 +232,8 @@ public class NotifService extends NotificationListenerService {
             boolean replied = hist != null && hist.length > 0 && hist[0] != null && before != null;   // Android added your reply to it
             news = !sig.equals(before) && !replied;
             if (Notification.CATEGORY_MESSAGE.equals(n.category) && !text.isEmpty()) { body = text; who = title; }
+            String[] ai = Feeds.aiChat(pkg, title, text);   // HiWaifu, Moescape…: a character's message in a plain notification
+            if (ai != null) { who = ai[0]; conv = ai[1]; body = ai[2]; if (!conv.isEmpty()) { title = conv; text = who + ": " + body; } else if (!who.isEmpty()) { title = who; text = body; } }
         }
         if (!fresh || !P.b("notif") || P.inSet("notifBlock", pkg)) return;
         boolean silentApp = (n.flags & Notification.FLAG_GROUP_SUMMARY) == 0 && "silent".equals(n.getGroup()) && n.getGroupAlertBehavior() == Notification.GROUP_ALERT_SUMMARY;   // the app posted it silently
@@ -239,11 +243,12 @@ public class NotifService extends NotificationListenerService {
 
         Live l = base("n:" + s.getKey(), Live.NOTIF, s, title, text); l.chan = chan;
         Object pic = x.getParcelable(Notification.EXTRA_PICTURE); if (pic instanceof Bitmap) l.art = pic;
-        boolean convo = body != null && (msgs != null && msgs.length > 0 || Notification.CATEGORY_MESSAGE.equals(n.category));
+        boolean convo = body != null && (msgs != null && msgs.length > 0 || Notification.CATEGORY_MESSAGE.equals(n.category) || Feeds.AI_CHAT.matcher(pkg).find());
+        if (!convo && Feeds.WATCH_TAPS.matcher(pkg).find() && lc.matches("(?s).*\\b(upload\\w*|shar(ing|ed)|post(ing|ed)|sending|sent|backed up|backing up)\\b.*")) Feeds.fromScreen(pkg);   // only your own upload / share
         l.anim = Feeds.anim(pkg, chan, n.category, title, text, convo ? body : null, who, conv);   // the live-activity animation for what happened (a story reply, a delivery, a voice message); a friend's own words never pick it
         if (Feeds.WATCH_TAPS.matcher(pkg).find()) Feeds.log("notification " + pkg + " chan=" + chan + " \"" + title + "\" \"" + text + "\" last tap hint=" + Feeds.hint(pkg) + " -> " + l.anim);
         if (!quiet) Feeds.saw(pkg, label(pkg), chan, title, text, l.anim, false);
-        boolean chat = Notification.CATEGORY_MESSAGE.equals(n.category) || (msgs != null && msgs.length > 0) || tpl.contains("Messaging") || CHAT_APPS.contains(pkg);
+        boolean chat = Notification.CATEGORY_MESSAGE.equals(n.category) || (msgs != null && msgs.length > 0) || tpl.contains("Messaging") || CHAT_APPS.contains(pkg) || Feeds.AI_CHAT.matcher(pkg).find();
         if (chat) { l.glyph = "chat"; try { if (n.getLargeIcon() != null) l.badge = appIcon(pkg); } catch (Throwable ignored) { } }
         else if (Notification.CATEGORY_EMAIL.equals(n.category)) l.glyph = "mail";
         else if (pkg.equals("android") || pkg.equals("com.android.systemui") || Notification.CATEGORY_SYSTEM.equals(n.category) || Notification.CATEGORY_STATUS.equals(n.category)) l.glyph = "system";

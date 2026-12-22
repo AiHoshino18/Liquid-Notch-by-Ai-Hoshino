@@ -18,7 +18,7 @@ APPS = {'au.com.shiftyjelly.pocketcasts': 'Pocket Casts', 'com.android.chrome': 
         'com.google.android.apps.nbu.paisa.user': 'Google Pay', 'com.google.android.apps.photos': 'Google Photos', 'com.google.android.apps.translate': 'Translate',
         'com.google.android.calendar': 'Google Calendar', 'com.google.android.deskclock': 'Clock', 'com.google.android.dialer': 'Phone', 'com.google.android.gm': 'Gmail',
         'com.google.android.googlequicksearchbox': 'Google', 'com.google.android.keep': 'Keep', 'com.google.android.youtube': 'YouTube', 'com.heytap.cloud': 'Cloud',
-        'com.instagram.android': 'Instagram', 'com.janitor.ai': 'Janitor', 'com.microsoft.teams': 'Teams', 'com.myntra.android': 'Myntra', 'com.netflix.mediaclient': 'Netflix',
+        'com.instagram.android': 'Instagram', 'com.janitor.ai': 'Janitor', 'com.hiwaifu.app': 'HiWaifu', 'ai.x.grok': 'Grok', 'com.deepseek.chat': 'DeepSeek', 'com.microsoft.copilot': 'Copilot', 'ai.perplexity.app.android': 'Perplexity', 'com.anthropic.claude': 'Claude', 'com.linkedin.android': 'LinkedIn', 'ai.moescape.android': 'Moescape', 'com.microsoft.teams': 'Teams', 'com.myntra.android': 'Myntra', 'com.netflix.mediaclient': 'Netflix',
         'com.nordvpn.android': 'NordVPN', 'com.openai.chatgpt': 'ChatGPT', 'com.reddit.frontpage': 'Reddit', 'com.sbi.lotusintouch': 'a bank app', 'com.shazam.android': 'Shazam',
         'com.snapchat.android': 'Snapchat', 'com.spotify.music': 'Spotify', 'com.tinder': 'Tinder', 'com.todoist': 'Todoist', 'com.truecaller': 'Truecaller', 'com.twitter.android': 'X',
         'com.ubercab': 'Uber', 'com.waze': 'Waze', 'com.whatsapp': 'WhatsApp', 'com.yahoo.mobile.client.android.mail': 'Yahoo Mail', 'com.zarz.mornye': 'a music app',

@@ -70,6 +70,20 @@ public class FeedsTest {
         assertNull(Feeds.pic("{\"file\":\"a.gif\",\"stamp\":0}"));
     }
 
+    @Test public void blankPageStillShowsWhatIsNew() {
+        P.testSet("swipeBlank", true);
+        Engine e = new Engine();
+        Live m = new Live("music", Live.MUSIC); m.playing = true; m.posted = 1; e.put(m);
+        while (!e.blank()) e.cycle(1);
+        e.freshAt.put("music", 0L);   // the music started long ago
+        Live n = new Live("n:chat", Live.NOTIF); n.posted = 10; e.put(n);
+        assertTrue(e.justNew(n));                                   // a new notification shows on the blank page
+        assertFalse(e.justNew(m));                                  // what was already there stays hidden
+        Live n2 = n.copy(); n2.posted = 20; e.freshAt.put(n.key, 0L); e.put(n2);
+        assertTrue(e.justNew(n2));                                  // a new message in the same chat shows again
+        assertTrue(e.blank());                                      // and the island goes back to blank after it
+        P.testSet("swipeBlank", false);
+    }
     @Test public void swipeReachesTheBlankPageAndItStays() {
         P.testSet("swipeBlank", true);
         Engine e = new Engine();
@@ -234,14 +248,14 @@ public class FeedsTest {
             {"com.google.android.apps.fitness", "", "Step goal", "You walked 10,000 steps", "steps"},
             {"com.google.android.calendar", "event", "Team standup", "In 10 minutes", "meeting"},
             {"com.google.android.deskclock", "alarm", "Alarm", "7:30 AM", "alarm_clock"},
-            {"com.google.android.youtube", "", "MrBeast", "uploaded a video: I built a city", "video"},
+            {"com.google.android.youtube", "", "MrBeast", "uploaded a video: I built a city", "yt_video"},
             {"com.spotify.music", "", "New release", "From an artist you follow", "music_note"},
             {"com.google.android.apps.photos", "", "Backup complete", "1,204 items backed up", "gp_backup_done"},
             {"com.google.android.gms", "", "Security alert", "New sign-in on Windows", "security"},
             {"com.supercell.clashofclans", "", "Your builder is free", "Start a new upgrade", "game"},
             {"com.duolingo", "", "Time for your Spanish lesson", "Keep your streak", "school"},
             {"com.android.chrome", "", "example.com", "New article published", "globe"},
-            {"com.openai.chatgpt", "", "ChatGPT", "Your image is ready", "ai"},
+            {"com.openai.chatgpt", "", "ChatGPT", "Your image is ready", "ai_image"},
             {"com.ring.android", "", "Doorbell", "Someone is at your front door", "doorbell"},
             {"com.some.unknown", "", "Hello", "Nothing special here", ""},
             {"com.google.android.apps.messaging", "msg", "Meeting room", "Moved to 3pm", "meeting"},
@@ -389,6 +403,44 @@ public class FeedsTest {
         assertEquals("package", Feeds.anim("com.google.android.gm", "email", "Amazon.in", "Your order has shipped"));
         // chats: the friend's words never pick the animation, the app's own wording does
         assertEquals("sc_chat", Feeds.chatAnim("com.snapchat.android", "msg", "my streak is ending lol", "Alice", ""));
+        // HiWaifu, from the real room screen: room "haha", 4 members, Columbina speaking
+        assertEquals("waifu_group", Feeds.chatAnim("com.hiwaifu.app", "msg", "Teyvat looks even more beautiful from the Moon", "Columbina", "haha"));
+        assertEquals("waifu_reply", Feeds.chatAnim("com.hiwaifu.app", "msg", "A picture? My, my...", "Yae Miko", ""));
+        assertEquals("waifu_image", Feeds.chatAnim("com.hiwaifu.app", "msg", "📷 Photo", "Columbina", "haha"));
+        // AI chat apps word their plain notifications in many ways: the character, the room and the message are always found
+        assertArrayEquals(new String[]{"Ai Hoshino", "", "Yoohoo~! Good to see you again!"}, Feeds.aiChat("ai.moescape.android", "Ai Hoshino", "Yoohoo~! Good to see you again!"));
+        assertArrayEquals(new String[]{"Ai Hoshino", "", "hey you"}, Feeds.aiChat("ai.moescape.android", "Moescape", "Ai Hoshino: hey you"));
+        assertArrayEquals(new String[]{"Kushina", "Ai Hoshino", "Oh my, look who it is!"}, Feeds.aiChat("ai.moescape.android", "Ai Hoshino", "Kushina: Oh my, look who it is!"));
+        assertArrayEquals(new String[]{"Columbina", "haha", "Teyvat looks beautiful"}, Feeds.aiChat("com.hiwaifu.app", "haha", "Columbina: Teyvat looks beautiful"));
+        assertArrayEquals(new String[]{"Yae Miko", "", "A picture? My, my..."}, Feeds.aiChat("com.hiwaifu.app", "New message from Yae Miko", "A picture? My, my..."));
+        assertArrayEquals(new String[]{"Yae Miko", "", "Come back soon"}, Feeds.aiChat("com.hiwaifu.app", "Yae Miko sent you a message", "Come back soon"));
+        assertArrayEquals(new String[]{"Yae Miko", "", "Yae Miko sent you a photo"}, Feeds.aiChat("com.hiwaifu.app", "Yae Miko sent you a photo", ""));
+        assertArrayEquals(new String[]{"", "", "You have 3 new messages"}, Feeds.aiChat("com.hiwaifu.app", "HiWaifu", "You have 3 new messages"));
+        assertArrayEquals(new String[]{"Ai Hoshino", "", "it's 3: 30 already?"}, Feeds.aiChat("ai.moescape.android", "Ai Hoshino", "it's 3: 30 already?"));
+        assertNull(Feeds.aiChat("com.whatsapp", "Mom", "hi"));
+        // the apps' own announcements (from what the stores say they offer: Mochi, energy, crystals, Premium) are not a character
+        assertNull(Feeds.aiChat("ai.moescape.android", "Moescape", "Your 50 free daily Mochi are waiting! Claim them now"));
+        assertNull(Feeds.aiChat("com.hiwaifu.app", "HiWaifu", "Your energy is full again ⚡"));
+        assertNull(Feeds.aiChat("com.hiwaifu.app", "Premium 50% off", "Limited time only"));
+        assertEquals("gift", Feeds.anim("ai.moescape.android", "fcm", null, "Moescape", "Your 50 free daily Mochi are waiting! Claim them now", null, "", ""));
+        assertEquals("full_charge", Feeds.anim("com.hiwaifu.app", "fcm", null, "HiWaifu", "Your energy is full again ⚡", null, "", ""));
+        assertEquals("sale", Feeds.anim("com.hiwaifu.app", "fcm", null, "Premium 50% off", "Limited time only", null, "", ""));
+        assertEquals("waifu_reply", Feeds.chatAnim("com.hiwaifu.app", "msg", "I have a gift for you, close your eyes~", "Yae Miko", ""));
+        assertEquals("moe_image", Feeds.anim("ai.moescape.android", "fcm", null, "Image Gen", "Your images are ready", null, "", ""));
+        assertEquals("moe_voice", Feeds.anim("ai.moescape.android", "fcm", null, "Music Gen", "Your song is ready to play", null, "", ""));
+        assertEquals("moe_group", Feeds.chatAnim("ai.moescape.android", "msg", "Kushina mentioned you", "Kushina", ""));
+        assertEquals("waifu_image", Feeds.anim("com.hiwaifu.app", "fcm", null, "Yae Miko", "Your mood picture is here", null, "", ""));
+        // and the right animation for each
+        String[] k = Feeds.aiChat("ai.moescape.android", "Ai Hoshino", "Kushina: Oh my, look who it is!");
+        assertEquals("moe_group", Feeds.anim("ai.moescape.android", "fcm", null, k[1], k[0] + ": " + k[2], k[2], k[0], k[1]));
+        k = Feeds.aiChat("com.hiwaifu.app", "Yae Miko sent you a photo", "");
+        assertEquals("waifu_image", Feeds.anim("com.hiwaifu.app", "fcm", null, k[0], k[2], k[2], k[0], k[1]));
+        k = Feeds.aiChat("com.hiwaifu.app", "Yae Miko", "I missed you! Where did you go?");
+        assertEquals("waifu_reply", Feeds.anim("com.hiwaifu.app", "fcm", null, k[0], k[2], k[2], k[0], k[1]));
+        // Moescape, from the real screen: Kushina speaks in the chat called "Ai Hoshino"
+        assertEquals("moe_group", Feeds.chatAnim("ai.moescape.android", "msg", "Oh my, look who it is! I'm Kushina, Sasuke's mother.", "Kushina", "Ai Hoshino"));
+        assertEquals("moe_reply", Feeds.chatAnim("ai.moescape.android", "msg", "Yoohoo~! Good to see you again!", "Ai Hoshino", "Ai Hoshino"));
+        assertEquals("moe_reply", Feeds.chatAnim("ai.moescape.android", "msg", "Yoohoo~!", "Ai Hoshino", ""));
         assertEquals("sc_snap_photo", Feeds.chatAnim("com.snapchat.android", "msg", "sent you a Snap", "Alice", ""));
         assertEquals("sc_screenshot", Feeds.chatAnim("com.snapchat.android", "msg", "Alice took a screenshot!", "Alice", ""));
         assertEquals("ig_dm", Feeds.chatAnim("com.instagram.android", "msg", "I liked your photo haha", "riya.k", ""));
