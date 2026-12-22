@@ -407,6 +407,18 @@ public class FeedsTest {
         assertEquals("waifu_group", Feeds.chatAnim("com.hiwaifu.app", "msg", "Teyvat looks even more beautiful from the Moon", "Columbina", "haha"));
         assertEquals("waifu_reply", Feeds.chatAnim("com.hiwaifu.app", "msg", "A picture? My, my...", "Yae Miko", ""));
         assertEquals("waifu_image", Feeds.chatAnim("com.hiwaifu.app", "msg", "📷 Photo", "Columbina", "haha"));
+        // Bluetooth: the connect animation fits the device (names first, then Android's device class)
+        assertEquals("bt_earbuds", Feeds.btLook("Ai's AirPods Pro", 0x0400, 0x0418));
+        assertEquals("bt_earbuds", Feeds.btLook("OnePlus Buds 3", 0x0400, 0x0404));
+        assertEquals("bt_earbuds", Feeds.btLook("Galaxy Buds2 Pro", 0, 0));
+        assertEquals("bt_earbuds", Feeds.btLook("Nothing Ear (2)", 0x0400, 0x0418));
+        assertEquals("bt_overear", Feeds.btLook("WH-1000XM5", 0x0400, 0x0418));
+        assertEquals("bt_overear", Feeds.btLook("boAt Rockerz 550", 0x0400, 0x0404));
+        assertEquals("bt_speaker", Feeds.btLook("JBL Flip 6", 0x0400, 0x0414));
+        assertEquals("bt_car", Feeds.btLook("Nexon", 0x0400, 0x0420));
+        assertEquals("bt_car", Feeds.btLook("My Car", 0, 0));
+        assertEquals("bt_earbuds", Feeds.btLook("XYZ-123", 0x0400, 0x041C));
+        assertNull(Feeds.btLook("Galaxy Watch6", 0x0700, 0x0704));
         // AI chat apps word their plain notifications in many ways: the character, the room and the message are always found
         assertArrayEquals(new String[]{"Ai Hoshino", "", "Yoohoo~! Good to see you again!"}, Feeds.aiChat("ai.moescape.android", "Ai Hoshino", "Yoohoo~! Good to see you again!"));
         assertArrayEquals(new String[]{"Ai Hoshino", "", "hey you"}, Feeds.aiChat("ai.moescape.android", "Moescape", "Ai Hoshino: hey you"));

@@ -310,10 +310,10 @@ final class Cards {
                 break; }
             case Live.BT: {
                 card.prefW = Math.min(maxW, base + Ui.dp(110));
-                if (l.art != null) card.addView(img(c, l.art, icon, true)); else card.addView(lively(c, "lv:buds", icon, Ui.BLUE));
+                if (l.art != null) card.addView(img(c, l.art, icon, true)); else { Lively bl = lively(c, l.glyph.startsWith("lv:") ? l.glyph : "lv:buds", icon, Ui.BLUE); card.addView(bl != null ? bl : lively(c, "lv:buds", icon, Ui.BLUE)); }
                 TextView n = Ui.one(t(c, l.title, 12, true, 1)); n.setPadding(Ui.dp(8), 0, Ui.dp(6), 0); card.addView(n, Ui.lpw(1));
                 final Anim.Ring rg = new Anim.Ring(c, l.progress >= 0 && l.progress <= 20 ? Ui.RED : Ui.GREEN); rg.set(l.progress < 0 ? 0 : l.progress, "");
-                if (l.progress >= 0) { card.addView(t(c, l.progress + "%", 11, true, 0.85f)); card.addView(rg, Ui.margins(new LinearLayout.LayoutParams(Ui.dp(icon * 0.8f), Ui.dp(icon * 0.8f)), 5, 0, 0, 0)); }
+                if (l.progress >= 0 && P.b("btRing")) { card.addView(t(c, l.progress + "%", 11, true, 0.85f)); card.addView(rg, Ui.margins(new LinearLayout.LayoutParams(Ui.dp(icon * 0.8f), Ui.dp(icon * 0.8f)), 5, 0, 0, 0)); }
                 break; }
             case Live.ALERT: {
                 card.prefW = Math.min(maxW, base + Ui.dp(P.i("aWidth")));
@@ -392,11 +392,12 @@ final class Cards {
                 break; }
             case Live.BT: {
                 LinearLayout r = Ui.row(c);
-                if (l.art != null) r.addView(img(c, l.art, 52, true)); else { TextView g = Ui.tile(c, l.glyph, Ui.BLUE, 52); r.addView(g); }
+                if (l.art != null) r.addView(img(c, l.art, 52, true));
+                else { Lively bl = l.glyph.startsWith("lv:") ? lively(c, l.glyph, 50, Ui.BLUE) : null; if (bl != null) r.addView(bl); else { TextView g = Ui.tile(c, l.glyph, Ui.BLUE, 52); r.addView(g); } }   // the connect animation, big
                 LinearLayout col = Ui.col(c); col.setPadding(Ui.dp(14), 0, Ui.dp(8), 0); col.addView(Ui.one(t(c, l.title, 16, true, 1))); col.addView(t(c, l.text, 12, false, 0.7f));
                 r.addView(col, Ui.lpw(1));
                 Anim.Ring rg = new Anim.Ring(c, l.progress >= 0 && l.progress <= 20 ? Ui.RED : Ui.GREEN); rg.set(l.progress < 0 ? 0 : l.progress, l.progress < 0 ? "—" : l.progress + "%");
-                r.addView(rg, new LinearLayout.LayoutParams(Ui.dp(52), Ui.dp(52))); card.addView(r);
+                if (P.b("btRing")) r.addView(rg, new LinearLayout.LayoutParams(Ui.dp(52), Ui.dp(52))); card.addView(r);
                 break; }
             default: notif(c, card, l, a, accent, screenH);
         }

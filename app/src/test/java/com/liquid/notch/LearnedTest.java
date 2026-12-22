@@ -126,7 +126,7 @@ public class LearnedTest {
         String js = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(System.getProperty("user.dir"), "src", "main", "assets", "ui", "where.js")), "UTF-8");
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("// ICONS\\d*: (.*)").matcher(src); int n = 0;
         while (m.find()) for (String a : m.group(1).trim().split("\\s+")) { n++; org.junit.Assert.assertTrue("the guide has no " + a, js.contains("\"" + a + "\":{")); }
-        assertEquals(340, n);
+        assertEquals(344, n);
     }
     @Test public void learnedWinsTheWholePipeline() {
         Feeds.rulesForTest(RULES, null, null);

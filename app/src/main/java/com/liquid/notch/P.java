@@ -33,7 +33,8 @@ final class P {
         // charging & battery
         d("charge", true, "chargeStyle", 0, "chargeFull", false, "chargeSec", 4, "chargeStay", true, "chargeColor", 0xFF30D158, "lowBattery", true, "lowLevel", 15, "fullAlert", true);
         // bluetooth
-        d("bt", true, "btSec", 5);
+        d("bt", true, "btSec", 5, "btLook", 0, "btBig", true, "btRing", true);
+        d("demoX", 0, "demoY", 0, "demoSb", true);   // the preview island in the app: moved by you, and the clock / battery fade under a wide one
         // weather
         d("weather", false, "weatherSrc", 0, "clock24", 0, "islCx", 500, "igCatch", true, "swipeBlank", true, "weatherPop", true, "weatherAppPkg", "", "weatherCity", "", "weatherLat", "", "weatherLon", "", "weatherPlace", "", "weatherF", false, "weatherTheme", true, "weatherIdle", true, "weatherGps", false, "rainAlert", true);
         // sports

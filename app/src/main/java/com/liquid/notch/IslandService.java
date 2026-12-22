@@ -502,6 +502,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
                 if (P.b("fOtpExpand") && !expanded) { expand(l.key); return; }
             }
             if (P.b("notifExpand") && l.type == Live.NOTIF && !expanded) { expand(l.key); return; }
+            if (l.type == Live.BT && P.b("btBig") && !expanded && !locked) { expand(l.key); return; }   // like Apple: earbuds connect, the island opens wide for a moment
         }
         if ((l.type == Live.CALL && l.ringing) || (l.type == Live.ALARM && l.ringing)) { expand(l.key); return; }
         render(); sweepLater();
@@ -1191,6 +1192,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         return c;
     }
 
+    static final String[] BT_LOOKS = { "lv:bt_earbuds", "lv:bt_overear", "lv:bt_speaker", "lv:bt_car" };   // the four connect animations, in the order of the setting
     private final java.util.Set<String> btUp = new java.util.HashSet<>(); private final java.util.Map<String, Runnable> btGone = new java.util.HashMap<>();
     private void bt(String a, Intent i) {
         if (!P.b("bt")) return;
@@ -1213,12 +1215,16 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         if (level < 0) try { Object r = BluetoothDevice.class.getMethod("getBatteryLevel").invoke(d); if (r instanceof Integer) level = (Integer) r; } catch (Throwable ignored) { }
         if (BT_BATTERY.equals(a) && engine.get(key) == null) return;   // battery news only while the device's island is showing
         Live l = new Live(key, Live.BT); l.title = name; l.text = level >= 0 ? "Connected · " + level + "% battery" : "Connected"; l.progress = level; l.posted = System.currentTimeMillis();
-        l.glyph = "ᛒ";
-        try { BluetoothClass bc = d.getBluetoothClass(); int maj = bc == null ? 0 : bc.getMajorDeviceClass();
+        l.glyph = "ᛒ"; int maj = 0, minor = 0;
+        try { BluetoothClass bc = d.getBluetoothClass(); maj = bc == null ? 0 : bc.getMajorDeviceClass(); minor = bc == null ? 0 : bc.getDeviceClass();
             l.glyph = maj == BluetoothClass.Device.Major.AUDIO_VIDEO ? "♫" : maj == BluetoothClass.Device.Major.WEARABLE ? "◷" : maj == BluetoothClass.Device.Major.PHONE ? "☎" : maj == BluetoothClass.Device.Major.COMPUTER ? "⌨" : "ᛒ"; } catch (Throwable ignored) { }
+        // Apple-style connect animation (Settings › Bluetooth Connection › Animation): 0 = pick by the device, 1-4 = always that one, 5 = the classic icon
+        int look = P.i("btLook"); String lv = look >= 1 && look <= BT_LOOKS.length ? BT_LOOKS[look - 1] : look == 0 ? Feeds.btLook(name, maj, minor) : null;
+        if (lv != null) l.glyph = lv.startsWith("lv:") ? lv : "lv:" + lv;
         File img = new File(getFilesDir(), "bt.png"); if (img.exists()) l.art = BitmapFactory.decodeFile(img.getPath());
         Live old = engine.get(key); l.until = old != null && old.until > 0 ? Math.max(old.until, l.posted + 2500) : l.posted + 1000L * Math.max(2, P.i("btSec"));
-        put(l, false);
+        boolean fresh = BluetoothDevice.ACTION_ACL_CONNECTED.equals(a);
+        put(l, fresh);   // a new connection: opens the big card if you want it (Bluetooth › Open big when it connects); battery news only updates it
     }
 
     // ---------------- camera ring (battery / notification light around the camera hole) ----------------

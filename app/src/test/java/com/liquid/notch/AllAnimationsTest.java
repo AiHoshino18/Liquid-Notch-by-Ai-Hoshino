@@ -378,7 +378,7 @@ public class AllAnimationsTest {
     };
     /** never from a notification: the phone's own events (airplane mode, torch, battery…), shown by the island itself */
     static final String[] SYSTEM = ("airplane_on airplane_off dnd_on dnd_off torch_on torch_off hotspot bt_on bt_off location_on location_off nfc saver dark_mode light_mode rotation usb headset "
-            + "storage_full hot cool full_charge wireless fast_charge unplug critical_bat wifi_connect mobile_data time_changed app_installed app_removed wifi_switch").split(" ");
+            + "storage_full hot cool full_charge wireless fast_charge unplug critical_bat wifi_connect mobile_data time_changed app_installed app_removed wifi_switch bt_earbuds bt_overear bt_speaker bt_car").split(" ");
 
     static String run(String[] c) {
         String pkg = c[0], chan = c[1], mode = c[2], title = c[3], text = c[4];
@@ -401,7 +401,7 @@ public class AllAnimationsTest {
     @Test public void all312AreCovered() throws Exception {
         String src = new String(Files.readAllBytes(Paths.get(System.getProperty("user.dir"), "..", "tools", "lively.src")), "UTF-8");
         Set<String> names = new LinkedHashSet<>(); Matcher m = Pattern.compile("// ICONS\\d*: (.*)").matcher(src); while (m.find()) for (String n : m.group(1).trim().split("\\s+")) names.add(n);
-        assertEquals(340, names.size());
+        assertEquals(344, names.size());
         Set<String> covered = new HashSet<>(); for (String[] c : CASES) covered.add(c[5]); for (String s : SYSTEM) covered.add(s);
         List<String> missing = new ArrayList<>(); for (String n : names) if (!covered.contains(n)) missing.add(n);
         assertTrue("no test for: " + missing, missing.isEmpty());

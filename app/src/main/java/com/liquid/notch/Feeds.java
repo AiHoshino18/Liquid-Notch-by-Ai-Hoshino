@@ -961,6 +961,17 @@ final class Feeds {
      *  the room and the message are read from the title and text however the app words them. Returns {who, conv, body} or null. */
     static final java.util.regex.Pattern AI_CHAT = java.util.regex.Pattern.compile("com\\.hiwaifu\\.app|ai\\.moescape|com\\.flow\\.mobile|com\\.janitor\\.ai");
     static final java.util.regex.Pattern AI_PROMO = java.util.regex.Pattern.compile("\\benergy (is )?(full|refilled|restored|recharged)|\\benergy refill|\\d+ ?% off|\\bdiscount|\\bsale\\b|\\bpremium\\b|\\bsubscri|\\blimited.time|\\bspecial offer|\\bmochi\\b|\\bcrystals?\\b|\\bdaily (reward|bonus|gift|check.?in|login)|\\bcheck.?in\\b|\\bclaim (your )?|\\bfree (mochi|crystals|energy)");
+    /** Bluetooth: which connect animation fits the device (Apple-style: earbuds pop out of their case, headphones, a speaker, a car).
+     *  major / minor = BluetoothClass numbers (0 when unknown). Names win over the class: many earbuds call themselves "headphones". null = the classic icon. */
+    static String btLook(String name, int major, int minor) {
+        String n = name == null ? "" : name.toLowerCase(Locale.US);
+        if (n.matches("(?s).*\\b(buds?\\d*|airpods?|pods|earbuds?|tws|airdots|freebuds|nord ?buds|ear ?\\(|ear ?\\d|redmi ?buds|galaxy ?buds|enco|liberty|life ?p|witty|in-?ear|neckband|bullets)\\b.*|.*(buds|pods)\\b.*")) return "bt_earbuds";
+        if (n.matches("(?s).*\\b(car|sync|uconnect|carkit|car ?kit|my ?car|mazda|toyota|honda|hyundai|kia|ford|bmw|audi|vw|skoda|suzuki|maruti|tata|mahindra|nexon|creta|tesla|android ?auto)\\b.*") || minor == 0x0420 || minor == 0x0408) return "bt_car";
+        if (n.matches("(?s).*\\b(speaker|soundbar|boom|flip|charge ?\\d|go ?\\d|soundlink|soundcore (motion|flare)|partybox|stone|rockerz ?\\d{3}s|echo|home ?pod|nest)\\b.*") || minor == 0x0414) return "bt_speaker";
+        if (n.matches("(?s).*\\b(headphones?|wh-?\\d+\\w*|qc ?\\d+|quietcomfort|studio|max|over.?ear|on.?ear|momentum|xm\\d|rockerz|bassheads|tune ?\\d{3})\\b.*")) return "bt_overear";
+        if (major == 0x0400) return "bt_earbuds";   // other audio: most are earbuds today
+        return null;
+    }
     static String[] aiChat(String pkg, String title, String text) {
         if (pkg == null || !AI_CHAT.matcher(pkg).find()) return null;
         String t = title == null ? "" : sp(title).trim(), b = text == null ? "" : sp(text).trim(), who = t, conv = "";

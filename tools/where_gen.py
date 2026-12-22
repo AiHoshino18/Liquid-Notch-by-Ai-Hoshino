@@ -31,7 +31,7 @@ TAPS = {'ig_close_friends': 'Close Friends', 'ig_story': 'Your story', 'ig_reel'
 
 SYSTEM = {
     'airplane_on': 'You turn airplane mode on.', 'airplane_off': 'You turn airplane mode off.', 'dnd_on': 'You turn Do Not Disturb on.', 'dnd_off': 'You turn Do Not Disturb off.',
-    'torch_on': 'You turn the torch (flashlight) on.', 'torch_off': 'You turn the torch off.', 'hotspot': 'You turn your hotspot on.', 'bt_on': 'A paired Bluetooth device connects.',
+    'torch_on': 'You turn the torch (flashlight) on.', 'torch_off': 'You turn the torch off.', 'hotspot': 'You turn your hotspot on.', 'bt_on': 'A paired Bluetooth device connects.', 'bt_earbuds': 'Your earbuds connect (the case opens, both buds come out).', 'bt_overear': 'Your headphones connect.', 'bt_speaker': 'A Bluetooth speaker connects.', 'bt_car': 'Your car connects over Bluetooth.',
     'bt_off': 'A paired Bluetooth device disconnects (for more than a second).', 'location_on': 'You turn location on.', 'location_off': 'You turn location off.', 'nfc': 'You turn NFC on or off.',
     'saver': 'You turn battery saver on.', 'dark_mode': 'You switch the phone to dark mode.', 'light_mode': 'You switch the phone to light mode.',
     'rotation': 'You switch auto-rotate on or off (Smart Island › Auto-rotate).', 'usb': 'You plug in a USB cable for files or a USB device.', 'headset': 'You plug in wired headphones.',

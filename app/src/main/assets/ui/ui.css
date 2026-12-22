@@ -117,7 +117,7 @@ input[type=range]::-moz-range-thumb{width:44px;height:26px;border-radius:13px;ba
 /* ---- hero: the island preview on a phone top ---- */
 .hero{position:relative;height:150px;border-radius:30px;overflow:hidden;margin:4px 0 14px;box-shadow:var(--spec),var(--drop);
   background:radial-gradient(60% 80% at 15% 20%,#3b56ff,transparent 70%),radial-gradient(55% 70% at 90% 30%,#c02be0,transparent 70%),radial-gradient(60% 70% at 55% 110%,#ff8a2b,transparent 70%),#160a2a}
-.hero .sb{position:absolute;top:14px;left:24px;right:24px;display:flex;justify-content:space-between;font-size:.82rem;font-weight:700;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.4)}
+.hero .sb{position:absolute;top:14px;left:24px;right:24px;display:flex;justify-content:space-between;font-size:.82rem;font-weight:700;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.4)}.hero .sb{transition:opacity .3s}.hero.wide .sb{opacity:0}
 .hero .demo{position:absolute;bottom:12px;left:12px;right:12px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}.hero .demo::-webkit-scrollbar{display:none}
 .hero .demo .chip{flex:none;color:#fff}
 .hero .demo .chip.on{background:linear-gradient(135deg,rgba(255,255,255,.35),rgba(255,255,255,.12));}
