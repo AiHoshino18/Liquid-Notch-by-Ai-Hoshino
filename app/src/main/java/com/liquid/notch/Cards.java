@@ -601,7 +601,7 @@ final class Cards {
     }
     private static void fillInfo(TextView[] v, Live l) {
         if (v == null || !(l.payload instanceof int[])) return; int[] b = (int[]) l.payload;
-        v[0].setText(String.format(java.util.Locale.US, "%.1f°", b[0] / 10f)); v[1].setText(String.format(java.util.Locale.US, "%.2f V", b[1] / 1000f));
+        v[0].setText(String.format(java.util.Locale.US, "%.1f°", b[0] / 10f)); v[1].setText(b[1] > 0 ? String.format(java.util.Locale.US, "%.2f V", b[1] / 1000f) : "—"); if (b[0] == 0) v[0].setText("—");
         v[2].setText(b[2] == 2 ? "Good" : b[2] == 3 ? "Hot" : b[2] == 4 ? "Dead" : b[2] == 5 ? "Over V" : b[2] == 7 ? "Cold" : "OK");
         v[3].setText(b[3] != 0 ? Math.abs(b[3]) + " mA" : b[4] > 0 ? b[4] + " mAh" : "—");
     }

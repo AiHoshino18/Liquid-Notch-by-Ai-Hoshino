@@ -87,7 +87,9 @@ public class NotifService extends NotificationListenerService {
             if (rm != null) { Ranking r = new Ranking();
                 if (rm.getRanking(sbn.getKey(), r)) {
                     if (Build.VERSION.SDK_INT >= 26 && hiding(sbn.getPackageName()) && r.getChannel() != null) lowerNow(sbn.getPackageName(), r.getChannel());
-                    boolean keep = isOngoingKind(sbn) || wasProgress.containsKey(sbn.getKey());
+                    android.os.Bundle bx = sbn.getNotification().extras;
+                    boolean keep = isOngoingKind(sbn) || wasProgress.containsKey(sbn.getKey()) || bx != null && (bx.getInt(Notification.EXTRA_PROGRESS_MAX, 0) > 0 || bx.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false));   // a quiet upload / download is still a live activity
+                    if (!keep && "com.instagram.android".equals(sbn.getPackageName()) && (r.getImportance() <= android.app.NotificationManager.IMPORTANCE_MIN || !P.b("notifSilent") && r.getImportance() < android.app.NotificationManager.IMPORTANCE_DEFAULT)) Feeds.log("Instagram notification SKIPPED: its channel is silent (importance " + r.getImportance() + ")");
                     if (!keep && (r.getImportance() <= android.app.NotificationManager.IMPORTANCE_MIN || !P.b("notifSilent") && r.getImportance() < android.app.NotificationManager.IMPORTANCE_DEFAULT)) return;
                     if (!r.matchesInterruptionFilter() && P.b("notifDnd")) pop = false;   // Do Not Disturb holds it back: it waits quietly in the shade, so no pop-up here either
                 } }
@@ -115,6 +117,7 @@ public class NotifService extends NotificationListenerService {
 
     // ---------------- classify a notification ----------------
     void handle(StatusBarNotification s, boolean fresh) {
+        if ("com.instagram.android".equals(s.getPackageName())) Feeds.log("Instagram notification arrived: " + s.getNotification().extras.getCharSequence(Notification.EXTRA_TITLE) + " / " + s.getNotification().extras.getCharSequence(Notification.EXTRA_TEXT) + " progress " + s.getNotification().extras.getInt(Notification.EXTRA_PROGRESS) + "/" + s.getNotification().extras.getInt(Notification.EXTRA_PROGRESS_MAX) + " fresh=" + fresh);
         P.init(this);
         String pkg = s.getPackageName(); if (pkg.equals(getPackageName())) return;
         Notification n = s.getNotification(); Bundle x = n.extras; if (x == null) x = new Bundle();
@@ -187,6 +190,7 @@ public class NotifService extends NotificationListenerService {
                 Live l = base("p:" + s.getKey(), Live.PROGRESS, s, title, text); l.chan = chan; l.max = max; l.progress = indet ? -1 : prog; if (max <= 0) { l.max = 0; l.progress = -1; }
                 if (P.b("fTransfer") && !delivery) l.extra = Feeds.direction(lc);
                 l.anim = Feeds.progressAnim(pkg, chan, title, text);
+                if (Feeds.WATCH_TAPS.matcher(pkg).find()) Feeds.log("upload/download " + pkg + " chan=" + chan + " \"" + title + "\" \"" + text + "\" " + prog + "/" + max + " last tap hint=" + Feeds.hint(pkg) + " -> " + l.anim);
                 l.stalled = Feeds.stalled(lc);   // paused, waiting for the network: the animation goes grey
                 Live before0 = wasProgress.get(s.getKey());   // what it is stays for the whole upload / download: no switching between kinds (no flicker)
                 if (before0 != null && Feeds.learned(pkg, chan, title, text).isEmpty() && !Feeds.GENERIC.contains(before0.anim) && (Feeds.GENERIC.contains(l.anim) || !"ig_post".equals(before0.anim))) l.anim = before0.anim;   // only a plain "post" may still turn out to be a story or close friends   // the story / reel / Snap / file that is moving, its own colours fill in as it goes
@@ -195,7 +199,7 @@ public class NotifService extends NotificationListenerService {
             }
             return;
         }
-        Live done = wasProgress.remove(s.getKey()); if (done != null) Feeds.hintUsed(pkg);
+        Live done = wasProgress.remove(s.getKey()); if (done != null) Feeds.hintDone(pkg);   // the "shared" notification that follows still needs it
         if (done != null) {
             IslandService.removeKey("p:" + s.getKey()); rates.remove(s.getKey());
             boolean complete = max <= 0 || prog >= max;
@@ -237,6 +241,7 @@ public class NotifService extends NotificationListenerService {
         Object pic = x.getParcelable(Notification.EXTRA_PICTURE); if (pic instanceof Bitmap) l.art = pic;
         boolean convo = body != null && (msgs != null && msgs.length > 0 || Notification.CATEGORY_MESSAGE.equals(n.category));
         l.anim = Feeds.anim(pkg, chan, n.category, title, text, convo ? body : null, who, conv);   // the live-activity animation for what happened (a story reply, a delivery, a voice message); a friend's own words never pick it
+        if (Feeds.WATCH_TAPS.matcher(pkg).find()) Feeds.log("notification " + pkg + " chan=" + chan + " \"" + title + "\" \"" + text + "\" last tap hint=" + Feeds.hint(pkg) + " -> " + l.anim);
         if (!quiet) Feeds.saw(pkg, label(pkg), chan, title, text, l.anim, false);
         boolean chat = Notification.CATEGORY_MESSAGE.equals(n.category) || (msgs != null && msgs.length > 0) || tpl.contains("Messaging") || CHAT_APPS.contains(pkg);
         if (chat) { l.glyph = "chat"; try { if (n.getLargeIcon() != null) l.badge = appIcon(pkg); } catch (Throwable ignored) { } }

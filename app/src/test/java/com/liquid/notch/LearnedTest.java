@@ -1,6 +1,7 @@
 package com.liquid.notch;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
 /** "Teach an animation": your own rules win, the most specific one first, and only for the app they were taught in */
@@ -35,6 +36,42 @@ public class LearnedTest {
         assertEquals("ig_story", Feeds.anim("com.instagram.android", "", null, "Instagram", "asha added to their story", null, "", ""));
         Feeds.hintUsed("com.instagram.android");
         assertEquals("ig_story", Feeds.anim("com.instagram.android", "", null, "Instagram", "Your story was shared.", null, "", ""));
+    }
+    @Test public void closeFriendsEveryWay() {
+        String ig = "com.instagram.android";
+        String[][] taps = {
+            {"Close Friends", ""},                                   // its words
+            {"  id close friends button ", ""},                      // its view id only (no words)
+            {"id besties share button", ""},                         // Instagram's own name inside
+            {"Mejores amigos", ""}, {"Amis proches", ""},            // another phone language
+            {"Share", "Your story Close Friends ✓Close Friends"},    // the Share sheet with Close Friends ticked
+        };
+        for (String[] t : taps) { Feeds.hintUsed(ig); assertEquals(t[0], "ig_close_friends", Feeds.clicked(ig, t[0], t[1])); }
+        // the upload finishes: the "shared" notification after it is still the green ring
+        Feeds.hintDone(ig);
+        assertEquals("ig_close_friends", Feeds.anim(ig, "", null, "Instagram", "Your story was shared.", null, "", ""));
+        assertEquals("ig_close_friends", Feeds.progressAnim(ig, "ig_posting_status|Posting…", "Sharing…", ""));
+        assertEquals("ig_close_friends", Feeds.progressAnim(ig, "", "Posting", "Sharing your story"));
+        // a friend's story is never yours
+        assertEquals("ig_story", Feeds.anim(ig, "", null, "Instagram", "asha added to their story", null, "", ""));
+        assertTrue(Feeds.tapsJson().contains("ig_close_friends"));
+        // Your story stays the normal ring
+        Feeds.hintUsed(ig); assertEquals("ig_story", Feeds.clicked(ig, "Your story", ""));
+        assertEquals("ig_story", Feeds.anim(ig, "", null, "Instagram", "Your story was shared.", null, "", ""));
+        Feeds.hintUsed(ig);
+    }
+    @Test public void otherAppsTaps() {
+        String[][] t = {
+            {"com.snapchat.android", "My Story", "", "sc_story"}, {"com.snapchat.android", "Send", "Send to ✓My Story", "sc_story"}, {"com.snapchat.android", "Spotlight", "", "sc_spotlight"},
+            {"com.google.android.youtube", "Download", "", "gyt_download"}, {"com.google.android.youtube", "Upload", "", "gyt_upload"},
+            {"com.whatsapp", "Send", "My status Add status", "wa_status"}, {"org.telegram.messenger", "Post Story", "", "tg_story"},
+            {"com.google.android.apps.docs", "Upload", "", "gd_upload"}, {"com.google.android.apps.photos", "Back up now", "", "gp_backup"},
+            {"com.google.android.apps.nbu.files", "Quick Share", "", "gf_transfer"}, {"com.android.vending", "Update all", "", "gplay_update"} };
+        for (String[] x : t) { Feeds.hintUsed(x[0]); assertEquals(x[0] + " " + x[1], x[3], Feeds.clicked(x[0], x[1], x[2])); Feeds.hintUsed(x[0]); }
+        // a friend's chat right after you posted a status stays a chat
+        Feeds.clicked("com.whatsapp", "Send", "My status");
+        assertEquals("wa_message", Feeds.anim("com.whatsapp", "", "msg", "Asha", "are you there?", "are you there?", "Asha", ""));
+        Feeds.hintUsed("com.whatsapp");
     }
     @Test public void shareSheetTickedRow() {
         Feeds.hintUsed("com.instagram.android");

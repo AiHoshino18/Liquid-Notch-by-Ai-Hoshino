@@ -87,6 +87,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
     private AudioManager am; private KeyguardManager km; private TelephonyManager tm; private CameraManager cm; private NotificationManager nm;
 
     @Override protected void onServiceConnected() {
+        Feeds.log("accessibility service CONNECTED (taps can be noticed now)");
         I = this; P.init(this); Ui.density = getResources().getDisplayMetrics().density;
         wm = (WindowManager) getSystemService(WINDOW_SERVICE); am = (AudioManager) getSystemService(AUDIO_SERVICE);
         km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE); nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
@@ -128,7 +129,9 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         if (e == null || e.getPackageName() == null) return;
         String p = e.getPackageName().toString();
         if (e.getEventType() == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) { try { a11yNotification(e, p); } catch (Throwable ignored) { } return; }
-        if (e.getEventType() == AccessibilityEvent.TYPE_VIEW_CLICKED) { if (Feeds.WATCH_TAPS.matcher(p).find() || !p.equals(getPackageName()) && (!Feeds.teaching().isEmpty() || Feeds.tapRules(p))) try { tapped(e, p); } catch (Throwable ignored) { } return; }
+        if (e.getEventType() == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+            if (Feeds.WATCH_TAPS.matcher(p).find()) Feeds.log("tap event from " + p + ": class=" + e.getClassName() + " text=" + e.getText() + " desc=" + e.getContentDescription() + " source=" + (e.getSource() != null));
+            if (Feeds.WATCH_TAPS.matcher(p).find() || !p.equals(getPackageName()) && (!Feeds.teaching().isEmpty() || Feeds.tapRules(p))) try { tapped(e, p); } catch (Throwable t) { Feeds.log("tap FAILED: " + android.util.Log.getStackTraceString(t)); } return; }
         if (e.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
         if (p.equals(getPackageName()) || p.equals("com.android.systemui") || isKeyboard(p)) return;
         if (!p.equals(fgPkg)) { fgPkg = p; render(); }
@@ -146,12 +149,45 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
     /** the button you tapped (its words only) and, for a last "Share", the screen's headings: so your upload shows as what it is (close friends, story, reel) */
     private void tapped(AccessibilityEvent e, String p) {
         StringBuilder lb = new StringBuilder(); for (CharSequence cs : e.getText()) if (cs != null) lb.append(cs).append(' ');
-        if (e.getContentDescription() != null) lb.append(e.getContentDescription());
+        if (e.getContentDescription() != null) lb.append(e.getContentDescription()).append(' ');
         android.view.accessibility.AccessibilityNodeInfo src = e.getSource();
-        if (lb.toString().trim().isEmpty() && src != null) { if (src.getText() != null) lb.append(src.getText()); if (src.getContentDescription() != null) lb.append(' ').append(src.getContentDescription()); for (int i = 0; i < src.getChildCount() && i < 6; i++) { android.view.accessibility.AccessibilityNodeInfo ch = src.getChild(i); if (ch != null && ch.getText() != null) lb.append(' ').append(ch.getText()); } }
+        if (src != null) {
+            if (src.getText() != null) lb.append(src.getText()).append(' '); if (src.getContentDescription() != null) lb.append(src.getContentDescription()).append(' ');
+            collectText(src, lb, new int[]{360});   // the words inside the button (Instagram keeps them in a child view)
+            collectIds(src, lb, new int[]{0});      // its view id ("…close_friends_button"): the same in every language
+            if (Feeds.TAP_WORDS.matcher(lb).find() == false) {   // a button with no words of its own: the labels drawn inside its area on the screen
+                android.graphics.Rect r = new android.graphics.Rect(); src.getBoundsInScreen(r);
+                if (r.width() > 0 && r.height() > 0 && r.width() < 2000) textsInside(getRootInActiveWindow(), r, lb, new int[]{0});
+            }
+        }
         String label = lb.toString().trim(), screen = "";
-        if (Feeds.needsScreen(p, label)) { StringBuilder sb = new StringBuilder(); android.view.accessibility.AccessibilityNodeInfo root = getRootInActiveWindow(); collectText(root, sb, new int[]{0}); collectTicked(root, sb, new int[]{0}); screen = sb.toString(); }
-        Feeds.clicked(p, label, screen);
+        if (Feeds.needsScreen(p, label) || label.isEmpty()) { StringBuilder sb = new StringBuilder(); android.view.accessibility.AccessibilityNodeInfo root = getRootInActiveWindow(); collectText(root, sb, new int[]{0}); collectTicked(root, sb, new int[]{0}); screen = sb.toString(); }
+        String hint = Feeds.clicked(p, label, screen);
+        Feeds.log("tap in " + p + " label=\"" + label + "\" -> " + (hint.isEmpty() ? "(no meaning)" : hint));
+        if (!hint.isEmpty()) H.post(() -> retroHint(p));
+    }
+    /** view ids of a button and what is in it ("com.instagram.android:id/close_friends_button" → "id close friends button") */
+    private static void collectIds(android.view.accessibility.AccessibilityNodeInfo n, StringBuilder sb, int[] count) {
+        if (n == null || count[0]++ > 30) return;
+        String id = n.getViewIdResourceName(); if (id != null) { int k = id.indexOf(":id/"); sb.append(" id ").append((k >= 0 ? id.substring(k + 4) : id).replace('_', ' ')).append(' '); }
+        for (int i = 0; i < n.getChildCount(); i++) collectIds(n.getChild(i), sb, count);
+    }
+    /** words drawn inside an area of the screen (a tapped picture-button whose label sits on top of it) */
+    private static void textsInside(android.view.accessibility.AccessibilityNodeInfo n, android.graphics.Rect area, StringBuilder sb, int[] count) {
+        if (n == null || count[0]++ > 500) return;
+        CharSequence t = n.getText() != null ? n.getText() : n.getContentDescription();
+        if (t != null && t.length() < 60) { android.graphics.Rect b = new android.graphics.Rect(); n.getBoundsInScreen(b); if (area.contains(b.centerX(), b.centerY())) sb.append(t).append(' '); }
+        for (int i = 0; i < n.getChildCount(); i++) textsInside(n.getChild(i), area, sb, count);
+    }
+    /** the tap was noticed a moment after its animation already showed: the upload / "shared" pop-up on the island now gets the right one (the green ring…) */
+    private void retroHint(String p) {
+        long now = System.currentTimeMillis(); boolean ch = false;
+        for (Live o : new ArrayList<>(engine.ordered())) {
+            if (!p.equals(o.pkg) || now - o.posted > 120000L || o.anim.isEmpty()) continue;
+            String a = o.type == Live.PROGRESS ? Feeds.progressAnim(p, o.chan, o.title, o.text) : o.type == Live.NOTIF ? Feeds.ownShare(p, o.title, o.text, o.anim) : o.anim;
+            if (!a.equals(o.anim)) { Live c = o.copy(); c.anim = a; put(c, false); ch = true; }
+        }
+        if (ch) { forceRebuild = true; render(); }
     }
     private static void collectText(android.view.accessibility.AccessibilityNodeInfo n, StringBuilder sb, int[] count) {
         if (n == null || count[0]++ > 400 || sb.length() > 4000) return;
@@ -941,6 +977,8 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
             case Intent.ACTION_BATTERY_CHANGED: {
                 int lv = i.getIntExtra(BatteryManager.EXTRA_LEVEL, 50), sc = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
                 battLevel = sc > 0 ? lv * 100 / sc : lv; battPlug = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0);
+                battTemp10 = i.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, battTemp10); battHealth = i.getIntExtra(BatteryManager.EXTRA_HEALTH, battHealth);   // before the charging card is made, so it never shows 0
+                { int v = i.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0); if (v > 100000) v /= 1000; else if (v > 0 && v < 10) v *= 1000; if (v > 0) battVolt = v; }   // mV (some phones say µV or V)
                 Live c = engine.get("charge"); if (c != null) { if (battPlug == 0) { if (!unplugPending) { unplugPending = true; H.postDelayed(unplugged, 1500); } } else { Live n2 = chargeLive(); n2.until = c.until; n2.posted = c.posted; put(n2, false); } }   // the level and speed keep updating while it charges
                 else if (sticky && battPlug != 0 && P.b("charge") && P.b("chargeStay")) { Live n2 = chargeLive(); n2.posted = System.currentTimeMillis() - 60000; engine.put(n2); }   // already charging when Liquid Notch starts (after a restart): it is there at once, quietly
                 boolean full = battPlug != 0 && (battLevel >= 100 || i.getIntExtra(BatteryManager.EXTRA_STATUS, 0) == BatteryManager.BATTERY_STATUS_FULL);
@@ -953,7 +991,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
                     if (battPlug == 0 && battLevel <= P.i("lowLevel") && prev > P.i("lowLevel") && !lowDone) { lowDone = true; if (P.b("lowBattery")) alert("low", "Battery low · " + battLevel + "%", "lv:lowbat", Ui.RED); }
                 }
                 if (battLevel > 6) critDone = false; if (battLevel > P.i("lowLevel")) lowDone = false; if (!full && battLevel < 98) fullDone = false;
-                battTemp10 = i.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0); battVolt = i.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0); battHealth = i.getIntExtra(BatteryManager.EXTRA_HEALTH, 0);
+
                 int temp = battTemp10 / 10;
                 boolean wasHot = hot; hot = temp >= P.i("hotTemp"); if (temp < P.i("hotTemp") - 2) hot = false; else if (wasHot) hot = true;
                 if (P.b("fHot") && wasHot && !hot && hotTold && !sticky) { hotTold = false; alert("cool", "Phone cooled down · " + temp + "°C", "lv:cool", Ui.CYAN); }   // only after you were told it was hot

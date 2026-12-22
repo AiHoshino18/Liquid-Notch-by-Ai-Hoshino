@@ -488,7 +488,11 @@ final class Feeds {
         }
     }
     /** the feature animation for Instagram, Snapchat, Discord, Telegram and Messenger notifications; "" for other apps */
+    /** one plain space between words: real notifications carry double spaces, line breaks, no-break and thin spaces ("Close  Friends", "Close\u00a0Friends") */
+    static String sp(String v) { return v == null ? null : SPACES.matcher(v).replaceAll(" ").trim(); }
+    private static final java.util.regex.Pattern SPACES = java.util.regex.Pattern.compile("[\\s\\u00a0\\u2000-\\u200b\\u202f\\u205f\\u3000]+");
     static String appFeature(String pkg, String title, String text) {
+        title = sp(title); text = sp(text);
         String p = pkg == null ? "" : pkg.toLowerCase(Locale.US), t = ((title == null ? "" : title) + " " + (text == null ? "" : text)).toLowerCase(Locale.US);
         for (int a = 0; a < APP_FEATURES.length; a++) {
             if (!APP_PKG[a].matcher(p).find()) continue;
@@ -585,6 +589,7 @@ final class Feeds {
     private static final java.util.regex.Pattern SMS_APP = java.util.regex.Pattern.compile("messaging|mms|sms|android\\.messages|truecaller");   // (also used above)
     /** The animation for one chat message. body: just the newest message; sender: who wrote it; conv: the group or channel name (or ""). */
     static String chatAnim(String pkg, String category, String body, String sender, String conv) {
+        body = sp(body); sender = sp(sender); conv = sp(conv);
         String p = pkg == null ? "" : pkg.toLowerCase(Locale.US), who = sender == null ? "" : sender.trim(), c = conv == null ? "" : conv.trim();
         String b = body == null ? "" : body.trim().toLowerCase(Locale.US).replace('\u00a0', ' ');
         // "Alice reacted ❤ to your message": the app's sentence starts with the sender's name
@@ -649,6 +654,7 @@ final class Feeds {
     static String chanId(String chan) { if (chan == null) return ""; int i = chan.indexOf('|'); return i < 0 ? chan : chan.substring(0, i); }
     /** the animation you taught for this notification, "off" for none, or "" when no rule of yours fits (the most specific rule wins) */
     static String learned(String pkg, String chan, String title, String text) {
+        title = sp(title); text = sp(text);
         org.json.JSONArray r = rules(); if (r.length() == 0 || pkg == null) return "";
         String t = ((title == null ? "" : title) + " " + (text == null ? "" : text)).toLowerCase(Locale.US), tap = lastTap(pkg), cid = chanId(chan);
         String best = ""; int bestScore = -1;
@@ -754,6 +760,7 @@ final class Feeds {
 
     /** the animation the channel decides, or "" when the channel says nothing about what happened */
     static String byChannel(String pkg, String chan, String title, String text) {
+        title = sp(title); text = sp(text);
         if (chan == null || chan.length() < 2) return "";
         String p = pkg == null ? "" : pkg.toLowerCase(Locale.US), t = ((title == null ? "" : title) + " " + (text == null ? "" : text)).toLowerCase(Locale.US);
         for (int i = 0; i < CHANNELS.length; i++) {
@@ -791,17 +798,22 @@ final class Feeds {
 
     // ================= what you just tapped in the app (the accessibility service sees the button, never what you type) =================
     private static final java.util.Map<String, Object[]> HINTS = new java.util.HashMap<>();
-    static final java.util.regex.Pattern WATCH_TAPS = java.util.regex.Pattern.compile("^(com\\.instagram\\.android|com\\.snapchat\\.android|com\\.google\\.android\\.youtube|com\\.whatsapp|org\\.telegram\\.messenger)$");
+    static final java.util.regex.Pattern WATCH_TAPS = java.util.regex.Pattern.compile("^(com\\.instagram\\.android|com\\.snapchat\\.android|com\\.google\\.android\\.youtube|com\\.whatsapp|com\\.whatsapp\\.w4b|org\\.telegram\\.messenger|com\\.google\\.android\\.apps\\.docs|com\\.google\\.android\\.apps\\.photos|com\\.google\\.android\\.apps\\.nbu\\.files|com\\.android\\.vending)$");
     /** does this tap need the screen's words too (the last "Share" button of a post, a reel, a story)? */
+    /** words in a tapped button that already say what it is */
+    static final java.util.regex.Pattern TAP_WORDS = java.util.regex.Pattern.compile("(?i)close friends|your story|share|post|send|upload|story|reel|spotlight|status|download");
     static boolean needsScreen(String pkg, String label) { return label != null && label.toLowerCase(Locale.US).matches("(?s).*\\b(share|post|next|send|upload|publish|done)\\b.*"); }
     /** remember what an upload that starts in the next minutes is: the button you tapped and the screen it was on */
-    static void clicked(String pkg, String label, String screen) {
+    /** adb logcat -s LiquidNotch : what Liquid Notch saw and decided (taps, Instagram's notifications) */
+    static void log(String m) { try { android.util.Log.i("LiquidNotch", m); } catch (Throwable ignored) { } }
+    static String clicked(String pkg, String label, String screen) {
+        label = sp(label); screen = sp(screen);
         String l = label == null ? "" : label.toLowerCase(Locale.US).trim(), sc = screen == null ? "" : screen.toLowerCase(Locale.US);
-        if (l.isEmpty()) return;
+        if (l.isEmpty()) return "";
         synchronized (LAST_TAP) { LAST_TAP.put(pkg, new Object[]{l.length() > 60 ? l.substring(0, 60) : l, System.currentTimeMillis()}); }
         String a = "";
         if (pkg.equals("com.instagram.android")) {
-            if (l.contains("close friends")) a = "ig_close_friends";
+            if (l.matches("(?s).*(close friends|close_friend|closefriend|besties|bestie_|best_friends|mejores amigos|amigos próximos|amis proches|enge freunde|amici più stretti|करीबी दोस्त|친한 친구|親しい友達|密友).*")) a = "ig_close_friends";   // its words, its view id (Instagram calls them "besties" inside), other languages
             else if (l.matches("(?s).*\\b(share|post|done|send)\\b.*") && sc.matches("(?s).*✓[^✓]*close friends.*")) a = "ig_close_friends";   // the share sheet: Close Friends was ticked
             else if (l.matches("(?s).*\\b(share|post|done|send)\\b.*") && sc.matches("(?s).*✓[^✓]*your story.*")) a = "ig_story";
             else if (l.matches("(?s).*\\b(your story|share to (your )?story|add to (your )?story)\\b.*|^story$")) a = "ig_story";
@@ -809,21 +821,42 @@ final class Feeds {
                 a = sc.matches("(?s).*\\bclose friends\\b.*") && sc.matches("(?s).*\\baudience\\b.*") ? "ig_close_friends" : sc.matches("(?s).*\\bnew reel\\b.*|.*\\breel\\b.*") ? "ig_reel" : sc.matches("(?s).*\\bnew note\\b.*") ? "ig_note" : sc.contains("highlight") ? "ig_highlight" : sc.matches("(?s).*\\bnew post\\b.*") ? "ig_post" : "";
             }
         } else if (pkg.equals("com.snapchat.android")) {
-            if (l.matches("(?s).*\\b(my story|add to story|post to story|send to story)\\b.*")) a = "sc_story"; else if (l.contains("spotlight")) a = "sc_spotlight"; else if (l.matches("(?s).*\\bsend\\b.*")) a = sc.contains("video") ? "sc_snap_video" : "sc_snap_photo";
+            if (l.matches("(?s).*\\b(my story|add to story|post to story|send to story|story button|my story row)\\b.*")) a = "sc_story"; else if (l.contains("spotlight")) a = "sc_spotlight";
+            else if (l.matches("(?s).*\\b(send|post)\\b.*")) a = sc.matches("(?s).*✓[^✓]*spotlight.*") ? "sc_spotlight" : sc.matches("(?s).*✓[^✓]*(my story|story).*") ? "sc_story" : sc.contains("video") ? "sc_snap_video" : "sc_snap_photo";
         } else if (pkg.equals("com.google.android.youtube")) {
-            if (l.matches("(?s).*\\b(upload|publish|post)\\b.*")) a = "gyt_upload";
-        } else if (pkg.equals("com.whatsapp")) {
-            if (l.matches("(?s).*\\bsend\\b.*") && sc.matches("(?s).*\\b(my status|status)\\b.*")) a = "wa_status";
+            if (l.matches("(?s).*\\b(download|offline)\\b.*") && !l.contains("downloads")) a = "gyt_download";
+            else if (l.matches("(?s).*\\b(upload|publish|post|upload short|upload video)\\b.*")) a = "gyt_upload";
+        } else if (pkg.startsWith("com.whatsapp")) {
+            if (l.matches("(?s).*\\b(send|post)\\b.*") && sc.matches("(?s).*\\b(my status|status)\\b.*") || l.matches("(?s).*\\b(my status|status send|add status)\\b.*")) a = "wa_status";
         } else if (pkg.equals("org.telegram.messenger")) {
-            if (l.matches("(?s).*\\b(post story|share story|publish story)\\b.*")) a = "tg_story";
+            if (l.matches("(?s).*\\b(post story|share story|publish story|add story)\\b.*")) a = "tg_story";
+        } else if (pkg.equals("com.google.android.apps.docs")) {   // Google Drive
+            if (l.matches("(?s).*\\b(upload|uploads?)\\b.*")) a = "gd_upload"; else if (l.matches("(?s).*\\b(download|available offline|make available offline)\\b.*")) a = "gd_download";
+        } else if (pkg.equals("com.google.android.apps.photos")) {
+            if (l.matches("(?s).*\\b(back ?up( now)?|turn on backup)\\b.*")) a = "gp_backup"; else if (l.matches("(?s).*\\bfree up\\b.*")) a = "gp_free_space";
+        } else if (pkg.equals("com.google.android.apps.nbu.files")) {
+            if (l.matches("(?s).*\\b(quick share|nearby share|send)\\b.*")) a = "gf_transfer"; else if (l.matches("(?s).*\\b(clean|free up|delete)\\b.*")) a = "gf_clean";
+        } else if (pkg.equals("com.android.vending")) {
+            if (l.matches("(?s).*\\b(install|update|update all)\\b.*")) a = "gplay_update";
         }
         if (!a.isEmpty()) synchronized (HINTS) { HINTS.put(pkg, new Object[]{a, System.currentTimeMillis()}); }
+        return a;
     }
     /** what you tapped in this app in the last 10 minutes, or "" */
     static String hint(String pkg) {
         synchronized (HINTS) { Object[] h = HINTS.get(pkg); if (h == null) return ""; if (System.currentTimeMillis() - (Long) h[1] > 10 * 60000L) { HINTS.remove(pkg); return ""; } return (String) h[0]; }
     }
     static void hintUsed(String pkg) { synchronized (HINTS) { HINTS.remove(pkg); } }
+    /** the upload it was for finished: the hint stays 3 more minutes, for "Your story was shared" and its friends, then goes */
+    static void hintDone(String pkg) { synchronized (HINTS) { Object[] h = HINTS.get(pkg); if (h != null) { long left = System.currentTimeMillis() - 7 * 60000L; if ((Long) h[1] < left) h[1] = left; HINTS.put(pkg, new Object[]{h[0], Math.max((Long) h[1], left)}); } } }
+    /** for the "taps noticed" check: {app, words, seconds ago, what it means} */
+    static String tapsJson() {
+        StringBuilder b = new StringBuilder("["); long now = System.currentTimeMillis();
+        synchronized (LAST_TAP) { for (java.util.Map.Entry<String, Object[]> e : LAST_TAP.entrySet()) {
+            if (b.length() > 1) b.append(',');
+            b.append("{\"p\":").append(Json.quote(e.getKey())).append(",\"t\":").append(Json.quote((String) e.getValue()[0])).append(",\"ago\":").append((now - (Long) e.getValue()[1]) / 1000).append(",\"h\":").append(Json.quote(hint(e.getKey()))).append('}'); } }
+        return b.append(']').toString();
+    }
     static void hintForTest(String pkg, String anim) { synchronized (HINTS) { HINTS.put(pkg, new Object[]{anim, System.currentTimeMillis()}); } }
 
     /** animations that only say "something is moving": a better one found later replaces them, never the other way round */
@@ -832,6 +865,7 @@ final class Feeds {
     /** what is uploading or downloading: what you tapped, the channel, the app's own kinds (a close friends story, a Snap, a Drive file), then download / upload. Never the app's own picture (Chrome is not a globe). */
     static String progressAnim(String pkg, String title, String text) { return progressAnim(pkg, "", title, text); }
     static String progressAnim(String pkg, String chan, String title, String text) {
+        title = sp(title); text = sp(text);
         String p = pkg == null ? "" : pkg.toLowerCase(Locale.US), t = ((title == null ? "" : title) + " " + (text == null ? "" : text)).toLowerCase(Locale.US);
         String m = learned(pkg, chan, title, text); if (!m.isEmpty()) return m;
         if (p.contains("instagram.android")) return igPost(t);
@@ -847,7 +881,7 @@ final class Feeds {
         if (t.matches("(?s).*\\b(backup|backing up|syncing|sync)\\b.*")) return "sync";
         if (t.matches("(?s).*\\b(extract\\w*|compress\\w*|unzip\\w*|copying|moving|zipping)\\b.*")) return "file";
         if (t.matches("(?s).*\\b(print|printing)\\b.*")) return "printer";
-        if (t.matches("(?s).*\\b(install|installing|updating)\\b.*")) return "gplay_update";
+        if (t.matches("(?s).*\\b(install|installing|updating)\\b.*")) return p.equals("com.android.vending") ? "gplay_update" : "app_updated";   // another store: the plain "app updated", the Play Store one stays the Play Store's
         String d = direction(t);
         return "up".equals(d) ? "upload" : "download";
     }
@@ -855,17 +889,28 @@ final class Feeds {
     static String anim(String pkg, String category, String title, String text, String chatBody, String sender, String conv) { return anim(pkg, "", category, title, text, chatBody, sender, conv); }
     /** the channel decides first (what kind of notification it is), then chats by their content, then the app's own features, the words, the app */
     static String anim(String pkg, String chan, String category, String title, String text, String chatBody, String sender, String conv) {
+        title = sp(title); text = sp(text); chatBody = sp(chatBody); sender = sp(sender); conv = sp(conv);
         String m = learned(pkg, chan, title, chatBody != null ? chatBody : text); if (!m.isEmpty()) return m;
         String tt = ((title == null ? "" : title) + " " + (text == null ? "" : text)).toLowerCase(Locale.US);
-        if (tt.matches("(?s).*\\bclose (all )?(incognito|private|inprivate) (tabs?|windows?)\\b.*")) return pkg != null && pkg.contains("brave") || tt.contains("private") ? "private_tabs" : "incognito_tabs";   // the "close your private tabs" notification while they are open
+        if (chatBody == null && tt.matches("(?s).*\\bclose (all )?(incognito|private|inprivate) (tabs?|windows?)\\b.*")) return pkg != null && pkg.contains("brave") || tt.contains("private") ? "private_tabs" : "incognito_tabs";   // the "close your private tabs" notification while they are open
         String c = byChannel(pkg, chan, title, text);
         if (c.isEmpty()) c = chatBody != null ? chatAnim(pkg, category, chatBody, sender, conv) : anim(pkg, category, title, text);
-        return ownShare(pkg, title, text, c);
+        return chatBody != null ? c : ownShare(pkg, title, text, c);   // a chat message is never your own upload
     }
     /** your own story / post / reel notification ("Your story was shared", "Sharing…", "Couldn't post"): the button you tapped a moment ago in that app
      *  (Close Friends, Your story…) says which one it really is. Someone else's story ("asha added to their story") never takes it. */
+    /** the animations of each app that the button you tapped may turn into another one of the same app (a story into close friends, a snap into a story…) */
+    static final java.util.Map<String, String> OWN_SHARE = new java.util.HashMap<>();
+    static {
+        OWN_SHARE.put("com.instagram.android", "ig_(story|post|reel|carousel|close_friends|note|highlight)");
+        OWN_SHARE.put("com.snapchat.android", "sc_(story|spotlight|snap_photo|snap_video)");
+        OWN_SHARE.put("org.telegram.messenger", "tg_story|upload|video|photo");
+        OWN_SHARE.put("com.whatsapp", "wa_status|upload"); OWN_SHARE.put("com.whatsapp.w4b", "wa_status|upload");
+        OWN_SHARE.put("com.google.android.youtube", "gyt_(upload|download)|video|upload|download");
+    }
     static String ownShare(String pkg, String title, String text, String picked) {
-        if (pkg == null || !pkg.equals("com.instagram.android") || !picked.matches("ig_(story|post|reel|carousel|close_friends)")) return picked;
+        title = sp(title); text = sp(text);
+        if (pkg == null || !OWN_SHARE.containsKey(pkg) || !picked.matches(OWN_SHARE.get(pkg))) return picked;
         String t = ((title == null ? "" : title) + " " + (text == null ? "" : text)).toLowerCase(Locale.US);
         if (t.contains("close friends")) return "ig_close_friends";
         if (t.matches("(?s).*\\b(their|his|her)\\b.*|.*\\bjust (shared|posted)\\b.*|.*\\bnew (story|post|reel) from\\b.*")) return picked;
@@ -878,6 +923,7 @@ final class Feeds {
     /** The live-activity animation for a notification: from its words first, then from the kind of app; "" when nothing fits.
      *  "stocks" becomes stocks_up / stocks_down from the words (up, gain, + / down, fall, -). */
     static String anim(String pkg, String category, String title, String text) {
+        title = sp(title); text = sp(text);
         String feature = appFeature(pkg, title, text); if (!feature.isEmpty()) return feature;
         String t = ((title == null ? "" : title) + " " + (text == null ? "" : text)).toLowerCase(Locale.US), p = pkg == null ? "" : pkg.toLowerCase(Locale.US);
         String hit = "";

@@ -213,6 +213,7 @@ public class MainActivity extends Activity {
                 P.put("teachAnim", arg); P.put("teachUntil", System.currentTimeMillis() + 5 * 60000L); toast("Now do it: the next notification is learned");
                 h.postDelayed(() -> moveTaskToBack(true), 900); return "";
             case "recent": return Feeds.recentJson();
+            case "taps": return Feeds.tapsJson();
             case "recentClear": Feeds.clearRecent(); return "";
             case "teachCancel": P.put("teachAnim", ""); P.put("teachUntil", 0L); return "";
             case "restorePopups":   // pick Liquid Notch's or Dynamic Notch's saved file (Download › dynamic_island › notif_setting_dynamic_island.json)
