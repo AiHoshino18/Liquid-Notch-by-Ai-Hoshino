@@ -1,9 +1,9 @@
 {
- "versionCode": 1797146771,
+ "versionCode": 1797944856,
  "versionName": "8.0",
- "apk": "https://github.com/AiHoshino18/Liquid-Notch-by-Ai-Hoshino/releases/download/latest/liquid-notch-1797146771.apk",
- "sha256": "0aeb1526671be335ac5a4aac60e4864eae7420b76c85284aa12ab8986c8c5ca7",
- "size": 1309892,
+ "apk": "https://github.com/AiHoshino18/Liquid-Notch-by-Ai-Hoshino/releases/download/latest/liquid-notch-1797944856.apk",
+ "sha256": "6f47492b63992313cb474edc03aaa7cdecc50918f7384cd56c31f375333983b8",
+ "size": 1312888,
  "notes": "- **Music buttons and the progress line, fixed for good.** The island now watches every open player, not only the first one it saw, and follows the one you last pressed play in: with Liquid Dark and Spotify (or Bitchord, Apple Music, YouTube Music \u2026) both open, it used to stay on the first one and send your presses there. Each press is checked a moment later, and if the player did not react it is sent once more as that player's own media key (exact Play / Pause / Next / Previous, so a second try never undoes the first). A seek a player dropped while loading is asked again. While your finger is on the island, other live activities updating can no longer swap the card under it, so a press is never lost. A player that has not said how long the song is yet gets a line that waits for it (no stuck line).\n  - Also: Play / pause, previous / next, 10 s back / forward and the progress line now go straight to the player the island shows (they used to go to whatever the notification listener held, which was nothing or another app after Android briefly disconnected it: nothing happened and the line jumped back). When a player does not offer a control, the same press is sent as a media button or fast forward / rewind. The line moves at once and stays where you tapped; its touch area is taller.\n- **The dots under the island are gone.**\n- **Simpler player:** the 10-second back / forward buttons are gone, and the playing line only shows where the song is (it can not be dragged). Play / pause,",
- "fingerprint": "f0a5ea1b85c1c58d"
+ "fingerprint": "385dbf149d56ef1d"
 }
