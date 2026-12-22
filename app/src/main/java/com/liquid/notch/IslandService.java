@@ -128,6 +128,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
         if (e == null || e.getPackageName() == null) return;
         String p = e.getPackageName().toString();
+        if (p.equals("com.instagram.android")) try { igEvent(e); } catch (Throwable t) { Feeds.log("ig event FAILED: " + t); }
         if (e.getEventType() == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) { try { a11yNotification(e, p); } catch (Throwable ignored) { } return; }
         if (e.getEventType() == AccessibilityEvent.TYPE_VIEW_CLICKED) {
             if (Feeds.WATCH_TAPS.matcher(p).find()) Feeds.log("tap event from " + p + ": class=" + e.getClassName() + " text=" + e.getText() + " desc=" + e.getContentDescription() + " source=" + (e.getSource() != null));
@@ -147,6 +148,23 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         } catch (Throwable ignored) { }
     };
     /** the button you tapped (its words only) and, for a last "Share", the screen's headings: so your upload shows as what it is (close friends, story, reel) */
+    /** Instagram does not say "clicked" for its Close Friends / Your story buttons: every other signal it sends about them (focus, selection, a change on the button) counts as the tap */
+    private void igEvent(AccessibilityEvent e) {
+        int ty = e.getEventType();
+        if (ty == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED || ty == AccessibilityEvent.TYPE_VIEW_SCROLLED || ty == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+            android.view.accessibility.AccessibilityNodeInfo s = e.getSource(); String id = s == null ? null : s.getViewIdResourceName();
+            if (id == null || !id.matches("(?i).*(friend|story|share|post|upload).*")) return;   // the rest of the screen changing is noise
+        }
+        android.view.accessibility.AccessibilityNodeInfo s = e.getSource();
+        String id = s == null || s.getViewIdResourceName() == null ? "" : s.getViewIdResourceName();
+        String words = (e.getText() + " " + e.getContentDescription() + " " + (s == null ? "" : s.getText() + " " + s.getContentDescription()) + " " + id).toLowerCase(java.util.Locale.US);
+        Feeds.log("ig event " + AccessibilityEvent.eventTypeToString(ty) + " class=" + e.getClassName() + " id=" + id + " words=" + words.replaceAll("\\s+", " ").trim());
+        boolean pressLike = ty == AccessibilityEvent.TYPE_VIEW_CLICKED || ty == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED || ty == AccessibilityEvent.TYPE_VIEW_FOCUSED || ty == AccessibilityEvent.TYPE_VIEW_SELECTED
+            || ty == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED || ty == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED && id.contains("shortcut_button");
+        if (!pressLike) return;
+        String h = words.contains("close_friends") || words.contains("close friends") ? "close friends" : words.contains("your_story") || words.contains("your story") ? "your story" : "";
+        if (!h.isEmpty()) { String a = Feeds.clicked("com.instagram.android", h, ""); Feeds.log("ig " + h + " noticed from " + AccessibilityEvent.eventTypeToString(ty) + " -> " + a); H.post(() -> retroHint("com.instagram.android")); }
+    }
     private void tapped(AccessibilityEvent e, String p) {
         StringBuilder lb = new StringBuilder(); for (CharSequence cs : e.getText()) if (cs != null) lb.append(cs).append(' ');
         if (e.getContentDescription() != null) lb.append(e.getContentDescription()).append(' ');

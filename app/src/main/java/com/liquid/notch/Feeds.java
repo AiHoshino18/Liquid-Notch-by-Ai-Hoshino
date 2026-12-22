@@ -789,6 +789,7 @@ final class Feeds {
         if (t.contains("close friends")) return "ig_close_friends";
         String h = hint("com.instagram.android"); if (!h.isEmpty()) return h;
         if (t.matches("(?s).*\\bstor(y|ies)\\b.*")) return "ig_story";
+        if (t.matches("(?s).*\\bmedia\\b.*")) return "upload";   // "Media uploading…" comes first for stories and posts alike: a plain upload until Instagram says which
         if (t.matches("(?s).*\\breels?\\b.*")) return "ig_reel";
         if (t.matches("(?s).*\\bnotes?\\b.*")) return "ig_note";
         if (t.contains("highlight")) return "ig_highlight";
