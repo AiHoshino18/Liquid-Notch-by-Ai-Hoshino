@@ -235,12 +235,18 @@ final class Cards {
                 break; }
             case Live.MUSIC: {
                 card.prefW = Math.min(maxW, wide);
-                card.addView(img(c, l.art != null ? l.art : l.icon, icon, false)); card.addView(new View(c), Ui.lpw(1));
-                if (P.b("musicWave")) {   // the music wave bars (Features › Music › Wave bars: on / off)
-                    final Anim.Wave w = new Anim.Wave(c, P.i("wave"), P.i("waveColor") != 0 ? P.i("waveColor") : (l.color != 0 ? l.color : Ui.CYAN));
-                    w.set(l.playing, w.color); card.addView(w, new LinearLayout.LayoutParams(Ui.dp(icon * 1.1f), Ui.dp(icon * 0.8f)));
-                    card.bind = n -> { w.set(n.playing, P.i("waveColor") != 0 ? P.i("waveColor") : (n.color != 0 ? n.color : Ui.CYAN)); };
-                } else card.bind = n -> { };
+                // the cover is kept as a view and changed by bind: when a song ends and the next one starts by itself, the small island shows the NEW cover
+                // (it used to keep the old song's picture until you tapped the island or pressed next, because only the wave bars were updated)
+                final ImageView cov = img(c, l.art != null ? l.art : l.icon, icon, false);
+                card.addView(cov); card.addView(new View(c), Ui.lpw(1));
+                final Object[] shownArt = {l.art != null ? l.art : l.icon};
+                final Anim.Wave w = P.b("musicWave") ? new Anim.Wave(c, P.i("wave"), P.i("waveColor") != 0 ? P.i("waveColor") : (l.color != 0 ? l.color : Ui.CYAN)) : null;   // the music wave bars (Features › Music › Wave bars: on / off)
+                if (w != null) { w.set(l.playing, w.color); card.addView(w, new LinearLayout.LayoutParams(Ui.dp(icon * 1.1f), Ui.dp(icon * 0.8f))); }
+                card.bind = n -> {
+                    Object na = n.art != null ? n.art : n.icon;
+                    if (na != shownArt[0]) { shownArt[0] = na; setImg(cov, na); }
+                    if (w != null) w.set(n.playing, P.i("waveColor") != 0 ? P.i("waveColor") : (n.color != 0 ? n.color : Ui.CYAN));
+                };
                 break; }
             case Live.CALL: {
                 card.prefW = Math.min(maxW, base + Ui.dp(130));

@@ -571,7 +571,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         ensureIsland();
 
         boolean ex = expanded && top.key.equals(expKey);
-        String sig = top.type + "|" + top.key + "|" + ex + "|" + top.title + "|" + top.text + "|" + top.sub + "|" + top.glyph + "|" + top.extra + "|" + top.album + "|" + top.color + "|" + top.ringing + "|" + top.chronoBase + "|" + (top.payload == null ? 0 : System.identityHashCode(top.payload)) + "|" + (top.icon != null) + "|" + (top.art != null);
+        String sig = top.type + "|" + top.key + "|" + ex + "|" + top.title + "|" + top.text + "|" + top.sub + "|" + top.glyph + "|" + top.extra + "|" + top.album + "|" + top.color + "|" + top.ringing + "|" + top.chronoBase + "|" + (top.payload == null ? 0 : System.identityHashCode(top.payload)) + "|" + (top.icon != null) + "|" + System.identityHashCode(top.art);
         Cards.Card c = island.card;
         boolean same = c != null && c.key.equals(top.key) && c.type == top.type && c.expanded == ex;
         if (!same && c != null && island.touching()) { waitTouch = true; return; }   // a finger is on the island: swap the card when it lifts (a press is never lost)
@@ -671,7 +671,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
     /** the second island: a liquid drop that splits off the pill (drawn by the island view, same window) */
     private void showBubble(final Live l, float pillW) {
         if (island == null) return;
-        String sig = l.key + "|" + l.type + "|" + l.glyph + "|" + (l.type == Live.CHARGE ? battLevel : 0) + "|" + (l.art != null) + "|" + (l.icon != null) + "|" + l.color;
+        String sig = l.key + "|" + l.type + "|" + l.glyph + "|" + (l.type == Live.CHARGE ? battLevel : 0) + "|" + System.identityHashCode(l.art) + "|" + (l.icon != null) + "|" + l.color;   // the cover itself, not only "has a cover": the next song's picture replaces the last one
         if (sig.equals(bubbleSig) && island.hasBubble()) return; bubbleSig = sig; bubbleKey = l.key;
         View content;
         if (l.type == Live.MUSIC && l.art != null) content = Cards.img(this, l.art, (int) (P.i("h") * 0.72f), true);
