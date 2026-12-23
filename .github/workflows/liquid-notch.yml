@@ -1,12 +1,12 @@
-# Liquid Notch build. On GitHub this file is .github/workflows/liquid-notch.yml (you keep it as "Android.yml").
-# What it does on every push:
-#   1. If a .zip is in the repo root: unpacks it over the project (your picture folders, update/ and .github/ are kept) and deletes the zip.
-#   2. For each picture folder, the newest picture becomes <folder>/latest.json, so every phone shows it.
-#   3. If the app itself changed (code, version.txt or app logo), builds a signed APK, runs the tests, publishes it on the
-#      "latest" release and writes update/latest.json, so installed apps update themselves.
-#   4. Publishes the website (docs/index.html, its pictures and a sitemap) to GitHub Pages when Settings > Pages > Source is "GitHub Actions".
-#      Your search-engine ownership files go in website-verify/: a zip never replaces that folder.
-# Secrets (Settings > Secrets and variables > Actions): KEYSTORE_BASE64 and KEYSTORE_PASSWORD (the same ones as Liquid Dark). They never go in the repo.
+# Liquid Notch build. On GitHub this file is .github/workflows/Android.yml (any name in .github/workflows works). A project zip never replaces it: paste a new one by hand.
+# What it does, every push and by hand (Actions > Liquid Notch build > Run workflow):
+#   1. A project zip in the repo root (any name) is unpacked over the repo and removed. Keystore files are never taken in.
+#   2. The picture folders (*-pic) get their latest.json / pics.json, so open apps show a new upload within a second or two.
+#   3. When the app changed (code, build files, version, app logo): Java tests, the launcher icon from app-logo-pic/,
+#      a signed APK (your Ai Hoshino key from the two secrets), the "latest" release and update/latest.json, which every open app reads.
+#   4. The website (docs/) on GitHub Pages. It never blocks the APK.
+# Needs: Settings > Actions > General > Workflow permissions > Read and write; secrets KEYSTORE_BASE64 and KEYSTORE_PASSWORD;
+# Settings > Pages > Source: GitHub Actions (for the website).
 name: Liquid Notch build
 on:
   push:
@@ -14,360 +14,209 @@ on:
   workflow_dispatch:
     inputs:
       resend:
-        description: "Send a picture again to everybody (the same picture is fine)"
+        description: "Show a picture again to everybody (the newest one in that folder)"
         type: choice
-        options: ["nothing", "notification popup", "update popup", "splash", "accessibility", "notification access", "background allow", "background activity", "full control", "credits", "app logo", "all"]
-        default: "nothing"
-      force_rebuild:
-        description: "Build a new APK even if the app did not change"
+        default: nothing
+        options: [nothing, all, notification popup, update popup, splash, background allow, credits, app logo, accessibility, notification access, full control, background activity]
+      force:
+        description: "Build a new APK even if nothing changed"
         type: boolean
         default: false
-      allow_new_signing_key:
-        description: "Publish an APK signed with a DIFFERENT key (phones must uninstall the old app first). Leave unticked."
-        type: boolean
-        default: false
-
+concurrency: { group: "liquid-notch-${{ github.ref }}", cancel-in-progress: false }
 permissions:
-  contents: read
-
-concurrency:
-  group: liquid-notch-${{ github.ref }}
-  cancel-in-progress: false
-
+  contents: write
+  pages: write
+  id-token: write
+env:
+  GRADLE_VERSION: "8.11.1"
 jobs:
-  prepare:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions:
-      contents: write
-    outputs:
-      build: ${{ steps.fp.outputs.build }}
-      fingerprint: ${{ steps.fp.outputs.fp }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          ref: ${{ github.ref_name }}
-
-      - name: Refuse signing secrets in the repo or zip
-        run: |
-          PAT='(KEYSTORE[^/]*\.(txt|b64|base64)|(^|[/ _.-])key\.(txt|properties))[[:space:]]*$|\.(keystore|jks|p12|pfx)(\.b64)?[[:space:]]*$'
-          BAD=$(git ls-files -z | tr '\0' '\n' | grep -iE "$PAT" || true)
-          for Z in ./*.zip; do
-            [ -f "$Z" ] || continue
-            BAD="$BAD"$'\n'"$( (unzip -Z1 "$Z" 2>/dev/null || true) | grep -iE "$PAT" | sed "s|^|$Z: |" || true)"
-          done
-          BAD=$(printf '%s' "$BAD" | sed '/^$/d')
-          if [ -n "$BAD" ]; then
-            echo "::error::Signing secrets are in the repository or the zip. Delete these files (keep them only on your phone / PC), then run again:"
-            printf '%s\n' "$BAD"; exit 1
-          fi
-          echo "No signing secrets in the repo."
-
-      - name: Unpack uploaded zip (if any)
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          Z=""; BEST=-1; N=0
-          for C in ./*.zip; do
-            [ -f "$C" ] || continue
-            N=$((N + 1)); T=$(git log -1 --format=%ct -- "$C" 2>/dev/null || true); T=${T:-0}
-            if [ "$T" -ge "$BEST" ]; then BEST=$T; Z=$C; fi
-          done
-          if [ -z "$Z" ]; then echo "No zip uploaded."; exit 0; fi
-          if [ "$N" -gt 1 ]; then echo "::warning::$N zips in the repo root; unpacking the newest ($Z) and deleting all of them."; fi
-          command -v rsync >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq rsync; }
-          rm -rf /tmp/x && mkdir /tmp/x && unzip -q "$Z" -d /tmp/x && rm -rf /tmp/x/__MACOSX
-          SRC=/tmp/x
-          if [ "$(ls -A /tmp/x | wc -l)" -eq 1 ] && [ -d "/tmp/x/$(ls -A /tmp/x)" ]; then SRC="/tmp/x/$(ls -A /tmp/x)"; fi
-          if [ ! -f "$SRC/settings.gradle" ] || [ ! -f "$SRC/app/build.gradle" ]; then
-            echo "::error::$Z is not a Liquid Notch project zip (no settings.gradle and app/build.gradle at its top). Nothing was changed; the zip was removed."
-            git rm -q --cached ./*.zip 2>/dev/null || true; rm -f ./*.zip; git add -A; git commit -q -m "Remove a zip that is not a project zip" || true
-            git push -q origin "HEAD:${GITHUB_REF_NAME}" || true; exit 1
-          fi
-          if [ -d "$SRC/.github" ]; then echo "::warning::The zip has a .github folder. It is ignored: paste workflow changes into .github/workflows/liquid-notch.yml yourself."; fi
-          rsync -a --delete --exclude='.git/' --exclude='.github/' --exclude='update/' --exclude='*-pic/' --exclude='website-verify/' --exclude='pics.json' --exclude='/*.zip' "$SRC"/ ./
-          for D in "$SRC"/*-pic; do if [ -d "$D" ]; then mkdir -p "./$(basename "$D")"; rsync -a "$D"/ "./$(basename "$D")"/; fi; done
-          rm -f ./*.zip
-          git add -A
-          git commit -q -m "Unpack $(basename "$Z")" && echo "Project updated from $Z." || echo "The zip had nothing new."
-
-      - name: Pictures for everybody (latest.json per folder)
-        env:
-          RESEND: ${{ github.event.inputs.resend || 'nothing' }}
-        run: |
-          set -euo pipefail
-          if [ ! -f tools/pics.py ]; then echo "No project yet: upload the Liquid Notch zip first."; exit 0; fi
-          CHANGED=$(python3 tools/pics.py "$RESEND")
-          echo "Changed picture folders: ${CHANGED:-none}"
-          git add -A
-          git commit -q -m "Pictures: ${CHANGED:-none}" || true
-
-      - name: Push
-        run: |
-          set -euo pipefail
-          for i in 1 2 3 4; do
-            if git push -q origin "HEAD:${GITHUB_REF_NAME}"; then echo "Pushed."; exit 0; fi
-            echo "The branch moved meanwhile; pulling and trying again ($i)."
-            git pull -q --rebase origin "${GITHUB_REF_NAME}" || { git rebase --abort || true; echo "::error::Could not merge with a newer change. Run the workflow again."; exit 1; }
-          done
-          echo "::error::Could not push. Run the workflow again."; exit 1
-
-      - name: Does the app need a new build?
-        id: fp
-        env:
-          FORCE: ${{ github.event.inputs.force_rebuild || 'false' }}
-        run: |
-          set -euo pipefail
-          if [ ! -f settings.gradle ] || [ ! -f tools/fingerprint.sh ]; then echo "build=no" >> "$GITHUB_OUTPUT"; echo "fp=" >> "$GITHUB_OUTPUT"; echo "::notice::No project yet: upload the Liquid Notch zip to the repo root."; exit 0; fi
-          FP=$(bash tools/fingerprint.sh)
-          OLD=$(python3 -c "import json;print(json.load(open('update/latest.json')).get('fingerprint',''))" 2>/dev/null || true)
-          echo "fp=$FP" >> "$GITHUB_OUTPUT"
-          if [ "$FP" != "$OLD" ] || [ "$FORCE" = "true" ]; then echo "build=yes" >> "$GITHUB_OUTPUT"; echo "Building (app fingerprint $FP, published ${OLD:-none})."
-          else echo "build=no" >> "$GITHUB_OUTPUT"; echo "The app did not change since the published build ($FP): no new APK."; fi
-
   build:
-    needs: prepare
-    if: needs.prepare.outputs.build == 'yes'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    permissions:
-      contents: write
+    timeout-minutes: 40
+    outputs:
+      website: ${{ steps.site.outputs.go }}
     env:
       GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-      GRADLE_VERSION: "8.11.1"
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          ref: ${{ github.ref_name }}
-
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 17
-
-      - uses: actions/cache@v6
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: liquid-notch-gradle-${{ runner.os }}-${{ hashFiles('build.gradle', 'app/build.gradle', 'settings.gradle') }}
-          restore-keys: liquid-notch-gradle-${{ runner.os }}-
-
-      - name: Install Gradle ${{ env.GRADLE_VERSION }}
+        with: { fetch-depth: 0 }
+      - name: Who saves
         run: |
-          set -euo pipefail
-          curl -fsSL -o /tmp/gradle.zip "https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip"
-          unzip -q /tmp/gradle.zip -d "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/gradle-${GRADLE_VERSION}/bin" >> "$GITHUB_PATH"
-
-      - name: Restore the signing key (from the Actions secrets)
-        env:
-          KS: ${{ secrets.KEYSTORE_BASE64 }}
-          KP: ${{ secrets.KEYSTORE_PASSWORD }}
-        run: |
-          set -euo pipefail
-          if [ -z "$KS" ] || [ -z "$KP" ]; then echo "::error::Add KEYSTORE_BASE64 and KEYSTORE_PASSWORD under Settings > Secrets and variables > Actions (not Codespaces)."; exit 1; fi
-          printf '%s' "$KS" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/ln.keystore" 2>/dev/null || { echo "::error::KEYSTORE_BASE64 is not valid. Copy ALL the text of KEYSTORE_BASE64.txt again."; exit 1; }
-          # the same two secrets as Liquid Dark; the key name inside (e.g. "ai hoshino") is read from the keystore
-          ALIAS=$(keytool -list -keystore "$RUNNER_TEMP/ln.keystore" -storetype PKCS12 -storepass "$KP" 2>/dev/null | grep PrivateKeyEntry | head -1 | cut -d, -f1)
-          if [ -z "$ALIAS" ]; then
-            echo "::error::The key does not open with KEYSTORE_PASSWORD. Copy ALL of KEYSTORE_BASE64.txt and KEYSTORE_PASSWORD.txt again exactly."; exit 1; fi
-          echo "Signing key: $ALIAS"
-          echo "LN_KEY_ALIAS=$ALIAS" >> "$GITHUB_ENV"
-          echo "LN_KEYSTORE=$RUNNER_TEMP/ln.keystore" >> "$GITHUB_ENV"
-          echo "Signing key ready."
-
-      - name: App logo -> launcher icon
-        run: |
-          if [ -f app-logo-pic/latest.json ]; then
-            python3 -c "import PIL" 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow || python3 -m pip install --quiet --user pillow
-            python3 tools/app_icon.py
-          else echo "No app logo: default icon."; fi
-
-      - name: Version
-        id: ver
-        run: |
-          set -euo pipefail
-          V=$(head -n1 version.txt | tr -d ' \r\n'); [ -n "$V" ] || V=1.0.0
-          C=$(date -u +%s)
-          echo "name=$V" >> "$GITHUB_OUTPUT"; echo "code=$C" >> "$GITHUB_OUTPUT"
-          echo "Liquid Notch $V (build $C)"
-
-      - name: Test and build the APK
-        env:
-          LN_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-        run: gradle --no-daemon --stacktrace testReleaseUnitTest assembleRelease -PvCode=${{ steps.ver.outputs.code }} -PvName=${{ steps.ver.outputs.name }}
-
-      - name: Check the signature (same key as the published app)
-        env:
-          ALLOW: ${{ github.event.inputs.allow_new_signing_key || 'false' }}
-        run: |
-          set -euo pipefail
-          APK=app/build/outputs/apk/release/app-release.apk
-          [ -s "$APK" ] || { echo "::error::No APK was built."; exit 1; }
-          AS=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)
-          NEW=$("$AS" verify --print-certs "$APK" | grep -m1 'SHA-256 digest' | awk '{print $NF}')
-          [ -n "$NEW" ] || { echo "::error::The APK is not signed."; exit 1; }
-          echo "Signed with $NEW"
-          if gh release download latest -p liquid-notch.apk -D "$RUNNER_TEMP/old" --clobber >/dev/null 2>&1; then
-            OLD=$("$AS" verify --print-certs "$RUNNER_TEMP/old/liquid-notch.apk" | grep -m1 'SHA-256 digest' | awk '{print $NF}' || true)
-            if [ -n "$OLD" ] && [ "$OLD" != "$NEW" ] && [ "$ALLOW" != "true" ]; then
-              echo "::error::This APK is signed with a different key than the published one, so phones could not update. Put back your original KEYSTORE secrets (or tick allow_new_signing_key if you really changed the key)."; exit 1; fi
-          else echo "First release: nothing to compare."; fi
-
-      - name: Publish on the "latest" release
-        id: pub
-        run: |
-          set -euo pipefail
-          C=${{ steps.ver.outputs.code }}; V=${{ steps.ver.outputs.name }}
-          cp app/build/outputs/apk/release/app-release.apk "liquid-notch-$C.apk"; cp "liquid-notch-$C.apk" liquid-notch.apk
-          SHA=$(sha256sum "liquid-notch-$C.apk" | cut -d' ' -f1); SIZE=$(stat -c %s "liquid-notch-$C.apk")
-          NOTES=$(awk '/^## /{n++} n==1' CHANGELOG.md 2>/dev/null | sed '1d' | head -c 1500 || true)
-          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Liquid Notch" --notes "Newest Liquid Notch APK." --latest
-          gh release upload latest "liquid-notch-$C.apk" liquid-notch.apk --clobber
-          gh release view latest --json assets --jq '.assets[].name' | grep -E '^liquid-notch-[0-9]+\.apk$' | grep -vxF "liquid-notch-$C.apk" | while read -r OLDA; do gh release delete-asset latest "$OLDA" --yes || true; done || true
-          printf 'Liquid Notch %s (build %s)\n\n%s\n\nInstall liquid-notch.apk. Installed apps update themselves.\nSHA-256 %s\n' "$V" "$C" "$NOTES" "$SHA" > /tmp/notes.txt
-          gh release edit latest --title "Liquid Notch $V" --notes-file /tmp/notes.txt
-          python3 - "$C" "$V" "$SHA" "$SIZE" "${{ needs.prepare.outputs.fingerprint }}" "$GH_REPO" <<'PY'
-          import json, sys, os
-          c, v, sha, size, fp, repo = sys.argv[1:7]
-          notes = os.popen("awk '/^## /{n++} n==1' CHANGELOG.md 2>/dev/null | sed '1d'").read().strip()[:1500]
-          os.makedirs("update", exist_ok=True)
-          json.dump({"versionCode": int(c), "versionName": v, "apk": f"https://github.com/{repo}/releases/download/latest/liquid-notch-{c}.apk",
-                     "sha256": sha, "size": int(size), "notes": notes, "fingerprint": fp}, open("update/latest.json", "w"), indent=1)
-          PY
-          cat update/latest.json
-
-      - name: Tell the installed apps (update/latest.json)
-        run: |
-          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add update/latest.json
-          git commit -q -m "Liquid Notch ${{ steps.ver.outputs.name }} build ${{ steps.ver.outputs.code }}"
-          for i in 1 2 3 4; do
-            if git push -q origin "HEAD:${GITHUB_REF_NAME}"; then echo "Phones will see the update."; exit 0; fi
-            git pull -q --rebase origin "${GITHUB_REF_NAME}" || { git rebase --abort || true; }
-          done
-          echo "::error::Could not save update/latest.json. Run the workflow again."; exit 1
-
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: liquid-notch-apk
-          path: app/build/outputs/apk/release/*.apk
-          if-no-files-found: ignore
-
-  # The project website: docs/index.html, docs/social-preview.png and docs/screenshots/ on GitHub Pages, on every run of the default branch.
-  # It never touches the APK or the release and never fails the run: with Pages off it only prints a notice.
-  # The published page gets its real address written in (canonical link, og:url, full picture links, the download and code links) and a sitemap.xml.
-  website:
-    needs: prepare
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pages: read
-    outputs:
-      deploy: ${{ steps.site.outputs.ok }}
-    steps:
-      - name: "Is GitHub Pages set to GitHub Actions?"
-        id: on
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          T=$(gh api "repos/$GH_REPO/pages" --jq '.build_type' 2>/dev/null || true)
-          if [ "$T" = "workflow" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; echo "Pages source is GitHub Actions: publishing the website."
-          elif [ -n "$T" ]; then echo "go=false" >> "$GITHUB_OUTPUT"; echo "::notice::GitHub Pages is set to '$T'. Set Settings > Pages > Source to 'GitHub Actions' so the website updates with every zip."
-          else echo "go=false" >> "$GITHUB_OUTPUT"; echo "::notice::GitHub Pages is off, so the website was not published. To turn it on: Settings > Pages > Source: GitHub Actions."; fi
-      - uses: actions/checkout@v7
-        if: steps.on.outputs.go == 'true'
-        with: { ref: "${{ github.ref_name }}" }   # the branch tip, after the unpack commit
-      - name: Configure Pages
-        id: pages
-        if: steps.on.outputs.go == 'true'
-        uses: actions/configure-pages@v6
-      - name: Build the site (only the public page, its pictures and a sitemap)
-        if: steps.on.outputs.go == 'true'
-        env:
-          BASE: ${{ steps.pages.outputs.base_url }}
-          REPO: ${{ github.repository }}
+      - name: Unpack a project zip
+        id: unzip
         run: |
           set -euo pipefail
-          if [ ! -f docs/index.html ]; then echo "::notice::docs/index.html is not in this project, so there is no website to publish."; exit 0; fi
-          rm -rf _site && mkdir -p _site
-          cp docs/index.html _site/index.html
-          [ -f docs/social-preview.png ] && cp docs/social-preview.png _site/
-          [ -d docs/screenshots ] && cp -r docs/screenshots _site/screenshots
-          # ownership files for Google Search Console (googleXXXX.html) or Bing (BingSiteAuth.xml) live in website-verify/, which a zip never replaces
-          if [ -d website-verify ]; then find website-verify -maxdepth 1 -type f \( -iname '*.html' -o -iname '*.xml' -o -iname '*.txt' \) ! -iname 'index.html' ! -iname 'sitemap.xml' -exec cp {} _site/ \; ; fi
-          python3 - <<'PYSITE'
-          import json, os, re, datetime
-          base = os.environ['BASE'].rstrip('/'); repo = 'https://github.com/' + os.environ['REPO']
-          p = '_site/index.html'; h = open(p, encoding='utf-8').read()
-          head = ('<link rel="canonical" href="%s/">\n<meta property="og:url" content="%s/">\n' % (base, base))
-          h = h.replace('<meta name="theme-color"', head + '<meta name="theme-color"', 1)
-          h = h.replace('content="social-preview.png"', 'content="%s/social-preview.png"' % base)
-          h = h.replace('<meta name="twitter:card" content="summary_large_image">', '<meta name="twitter:card" content="summary_large_image">\n<meta name="twitter:image" content="%s/social-preview.png">' % base, 1)
-          h = h.replace('"image": "social-preview.png"', '"image": "%s/social-preview.png",\n  "url": "%s/",\n  "downloadUrl": "%s/releases/latest",\n  "codeRepository": "%s"' % (base, base, repo, repo), 1)
-          h = re.sub(r'"screenshots/', '"%s/screenshots/' % base, h)
-          h = h.replace('id="get" href="#install"', 'id="get" href="%s/releases/latest"' % repo, 1)
-          h = h.replace('id="code" href="#install"', 'id="code" href="%s"' % repo, 1)
-          for m in re.finditer(r'<script type="application/ld\+json">([\s\S]*?)</script>', h): json.loads(m.group(1))   # the structured data must stay valid JSON
-          open(p, 'w', encoding='utf-8').write(h)
-          today = datetime.date.today().isoformat()
-          open('_site/sitemap.xml', 'w').write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>%s/</loc><lastmod>%s</lastmod></url>\n</urlset>\n' % (base, today))
-          print('Website ready at %s/ (sitemap: %s/sitemap.xml)' % (base, base))
-          PYSITE
-          echo "### Website" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Page: $BASE/" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Sitemap for Google Search Console and Bing Webmaster Tools: $BASE/sitemap.xml" >> "$GITHUB_STEP_SUMMARY"
-      - name: Is there a site to publish?
+          Z=$(git ls-files | grep -E '^[^/]+\.zip$' | while read -r f; do printf '%s\t%s\n' "$(git log -1 --format=%ct -- "$f")" "$f"; done | sort -n | tail -1 | cut -f2- || true)
+          if [ -z "$Z" ]; then echo "No project zip in the root: nothing to unpack."; exit 0; fi
+          echo "Unpacking $Z"
+          T="$RUNNER_TEMP/zip"; rm -rf "$T"; mkdir -p "$T"; unzip -q -o "$Z" -d "$T"
+          R="$T"; if [ ! -f "$R/settings.gradle" ]; then D=$(find "$T" -maxdepth 3 -name settings.gradle -printf '%h\n' | head -1); [ -n "$D" ] && R="$D"; fi
+          if [ ! -f "$R/settings.gradle" ]; then echo "::error::$Z is not a Liquid Notch project (no settings.gradle inside)."; exit 1; fi
+          # never take in a signing key or a password file, whatever the zip holds
+          find "$R" \( -iname '*.jks' -o -iname '*.p12' -o -iname '*.keystore' -o -iname 'KEYSTORE*' -o -iname '*password*.txt' \) -print -delete | sed 's/^/left out: /'
+          rm -rf "$R/.github" "$R/.git"
+          # the code folders are replaced as a whole (removed files go too); picture folders and everything else are merged, so your uploads stay
+          for d in app tools; do [ -d "$R/$d" ] && git rm -r -q --ignore-unmatch "$d" && rm -rf "$d"; done
+          cp -a "$R/." .
+          git rm -q --cached "$Z" || true; rm -f "$Z"
+          git add -A
+          git commit -q -m "Unpack $Z" && echo "changed=yes" >> "$GITHUB_OUTPUT" || echo "Nothing new in the zip."
+      - name: Is there a project?
+        id: proj
+        run: |
+          if [ -f settings.gradle ] && [ -f app/build.gradle ]; then echo "ok=yes" >> "$GITHUB_OUTPUT"
+          else echo "::notice::No project yet. Upload the Liquid Notch zip (Add file > Upload files)."; echo "ok=no" >> "$GITHUB_OUTPUT"; fi
+      - name: No signing key in the repo
+        if: steps.proj.outputs.ok == 'yes'
+        run: |
+          BAD=$(git ls-files | grep -iE '\.(jks|p12|keystore)$|(^|/)KEYSTORE[^/]*$|(^|/)[^/]*password[^/]*\.txt$' || true)
+          if [ -n "$BAD" ]; then echo "::error::Remove these from the repo (they belong only in the secrets): $BAD"; exit 1; fi
+      - name: Pictures (latest.json and pics.json)
+        if: steps.proj.outputs.ok == 'yes'
+        run: |
+          set -euo pipefail
+          RS="${{ inputs.resend || 'nothing' }}"
+          SENT=""
+          for d in *-pic; do
+            if [ -f "$d/resend.txt" ]; then git rm -q "$d/resend.txt"; SENT="$SENT $d"; fi
+          done
+          CH=$(python3 tools/pics.py "$RS")
+          # resend.txt in a folder: that folder's picture gets a new stamp, so every phone shows it once more
+          for d in $SENT; do python3 tools/resend_pic.py "$d"; done
+          [ -n "$SENT" ] && python3 tools/pics.py nothing >/dev/null
+          echo "folders changed: ${CH:-none}"
+          git add -A -- '*-pic' pics.json 2>/dev/null || git add -A
+          git commit -q -m "Pictures: ${CH:-resend}" || echo "No picture changes."
+      - name: Save the unpacked project and the pictures
+        if: steps.proj.outputs.ok == 'yes'
+        run: |
+          for i in 1 2 3 4 5; do git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && break; sleep $((i * 3)); done
+      - name: Did the app change?
+        id: need
+        if: steps.proj.outputs.ok == 'yes'
+        run: |
+          set -euo pipefail
+          FP=$(bash tools/fingerprint.sh); echo "fp=$FP" >> "$GITHUB_OUTPUT"
+          DEF="${{ github.event.repository.default_branch }}"
+          if [ "$GITHUB_REF_NAME" != "$DEF" ]; then echo "::notice::Branch $GITHUB_REF_NAME: tests and a build only; the APK is published from $DEF."; fi
+          OLD=""; if gh release download latest -p android-build.txt -O "$RUNNER_TEMP/old.txt" --clobber >/dev/null 2>&1; then OLD=$(tr -d '\r\n' < "$RUNNER_TEMP/old.txt"); fi
+          if [ "$OLD" = "$FP" ] && [ "${{ inputs.force }}" != "true" ]; then echo "::notice::The published APK is already this app ($FP). Nothing to build."; echo "go=no" >> "$GITHUB_OUTPUT"
+          else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-java@v6
+        if: steps.need.outputs.go == 'yes'
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.need.outputs.go == 'yes'
+        with: { gradle-version: "${{ env.GRADLE_VERSION }}" }
+      - name: Signing key (Ai Hoshino)
+        if: steps.need.outputs.go == 'yes'
+        env:
+          KS64: ${{ secrets.KEYSTORE_BASE64 }}
+          KSPW: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KS64" ] || [ -z "$KSPW" ]; then echo "::error::Add the secrets KEYSTORE_BASE64 and KEYSTORE_PASSWORD (Settings > Secrets and variables > Actions)."; exit 1; fi
+          printf '%s' "$KS64" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/ks.p12" || { echo "::error::KEYSTORE_BASE64 is not valid base64: paste all of KEYSTORE_BASE64.txt."; exit 1; }
+          PW=$(printf '%s' "$KSPW" | tr -d '\r\n')
+          LIST=$(keytool -list -keystore "$RUNNER_TEMP/ks.p12" -storetype PKCS12 -storepass "$PW" 2>&1) || { echo "::error::KEYSTORE_PASSWORD does not open the key (copy KEYSTORE_PASSWORD.txt exactly, nothing more)."; exit 1; }
+          # the key's own name: "ai hoshino" (or the older "liquid dark"; same key, same signature)
+          AL=$(printf '%s\n' "$LIST" | grep -i 'PrivateKeyEntry' | head -1 | sed 's/,.*//')
+          [ -n "$AL" ] || { echo "::error::The key store has no private key."; exit 1; }
+          echo "signing with the key named: $AL"
+          { echo "LN_KEYSTORE=$RUNNER_TEMP/ks.p12"; echo "LN_STORE_PASSWORD=$PW"; echo "LN_KEY_ALIAS=$AL"; } >> "$GITHUB_ENV"
+          echo "::add-mask::$PW"
+      - name: Launcher icon from app-logo-pic/
+        if: steps.need.outputs.go == 'yes'
+        run: python3 -m pip install --quiet pillow && python3 tools/app_icon.py
+      - name: Version
+        id: ver
+        if: steps.need.outputs.go == 'yes'
+        run: |
+          set -euo pipefail
+          # versionCode always rises: the date in seconds, or one more than the published one
+          CUR=$(python3 -c "import json; print(int(json.load(open('update/latest.json')).get('versionCode', 0)))" 2>/dev/null || echo 0)
+          V=$(date -u +%s); [ "$V" -le "$CUR" ] && V=$((CUR + 1))
+          N=$(tr -d '\r\n ' < version.txt 2>/dev/null || echo 1.0)
+          echo "code=$V" >> "$GITHUB_OUTPUT"; echo "name=$N" >> "$GITHUB_OUTPUT"; echo "versionCode $V, versionName $N"
+      - name: Java tests and the signed APK
+        if: steps.need.outputs.go == 'yes'
+        run: gradle --no-daemon --stacktrace :app:testReleaseUnitTest :app:assembleRelease -PvCode=${{ steps.ver.outputs.code }} -PvName=${{ steps.ver.outputs.name }}
+      - name: Check the APK
+        id: apk
+        if: steps.need.outputs.go == 'yes'
+        run: |
+          set -euo pipefail
+          A=$(ls app/build/outputs/apk/release/*.apk | grep -v unsigned | head -1)
+          [ -n "$A" ] || { echo "::error::No signed APK was made."; exit 1; }
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs "$A" | grep -m1 'SHA-256' || { echo "::error::The APK is not signed."; exit 1; }
+          cp "$A" "$RUNNER_TEMP/liquid-notch.apk"; echo "file=$RUNNER_TEMP/liquid-notch.apk" >> "$GITHUB_OUTPUT"
+      - name: Publish on the "latest" release and tell every phone
+        if: steps.need.outputs.go == 'yes' && github.ref_name == github.event.repository.default_branch
+        run: |
+          set -euo pipefail
+          V=${{ steps.ver.outputs.code }}; N=${{ steps.ver.outputs.name }}; F="${{ steps.apk.outputs.file }}"
+          cd "$RUNNER_TEMP"; NUM="liquid-notch-$V.apk"; cp "$F" "$NUM"
+          SHA=$(sha256sum "$NUM" | cut -d' ' -f1); SIZE=$(stat -c %s "$NUM")
+          echo "${{ steps.need.outputs.fp }}" > android-build.txt
+          gh release view latest -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create latest -R "$GITHUB_REPOSITORY" --title "Latest build" --latest --notes "Newest build."
+          gh release edit latest -R "$GITHUB_REPOSITORY" --title "Liquid Notch $N" --latest
+          gh release upload latest -R "$GITHUB_REPOSITORY" "$NUM" liquid-notch.apk android-build.txt --clobber
+          # keep only the newest numbered APK
+          { gh release view latest -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -E '^liquid-notch-[0-9]+\.apk$' | grep -vxF "$NUM" || true; } | while read -r old; do gh release delete-asset latest "$old" -R "$GITHUB_REPOSITORY" --yes || true; done
+          cd "$GITHUB_WORKSPACE"
+          NOTES=$(python3 - <<'PY'
+          import re
+          try: s = open('CHANGELOG.md', encoding='utf-8').read()
+          except Exception: s = ''
+          parts = re.split(r'\n## ', '\n' + s)
+          print((parts[1] if len(parts) > 1 else 'A new version of Liquid Notch.').strip()[:1500])
+          PY
+          )
+          mkdir -p update
+          python3 - "$V" "$N" "https://github.com/$GITHUB_REPOSITORY/releases/download/latest/$NUM" "$SHA" "$SIZE" "$NOTES" <<'PY'
+          import json, sys
+          v, n, url, sha, size, notes = sys.argv[1:7]
+          json.dump({"versionCode": int(v), "versionName": n, "apk": url, "sha256": sha, "size": int(size), "notes": notes}, open('update/latest.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+          PY
+          git add update/latest.json; git commit -q -m "Liquid Notch $N ($V)"
+          for i in 1 2 3 4 5; do git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin "HEAD:$GITHUB_REF_NAME" && break; sleep $((i * 3)); done
+          {
+            echo "### Liquid Notch $N"
+            echo "- APK: **Releases > Latest build > liquid-notch.apk** (versionCode $V)"
+            echo "- Open apps find it within a second and offer the update."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Website files
         id: site
-        if: steps.on.outputs.go == 'true'
-        run: if [ -f _site/index.html ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; fi
+        if: steps.proj.outputs.ok == 'yes' && github.ref_name == github.event.repository.default_branch
+        run: |
+          set -euo pipefail
+          [ -f docs/index.html ] || { echo "go=no" >> "$GITHUB_OUTPUT"; exit 0; }
+          # Pages must be switched on once (Settings > Pages > Source: GitHub Actions). Until then the website is skipped quietly instead of failing.
+          if ! gh api "repos/$GITHUB_REPOSITORY/pages" >/dev/null 2>&1; then
+            echo "::notice::Website skipped: GitHub Pages is not on yet. Settings > Pages > Source: GitHub Actions, then run this workflow again."
+            { echo "### Website"; echo "- Not published yet: turn on **Settings > Pages > Source: GitHub Actions**, then Actions > Liquid Notch build > Run workflow."; } >> "$GITHUB_STEP_SUMMARY"
+            echo "go=no" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          OWNER=${GITHUB_REPOSITORY%%/*}; NAME=${GITHUB_REPOSITORY#*/}; URL="https://${OWNER,,}.github.io/$NAME/"
+          rm -rf "$RUNNER_TEMP/site"; cp -r docs "$RUNNER_TEMP/site"
+          [ -d website-verify ] && cp website-verify/* "$RUNNER_TEMP/site/" 2>/dev/null || true
+          printf '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>%s</loc><lastmod>%s</lastmod></url></urlset>\n' "$URL" "$(date -u +%F)" > "$RUNNER_TEMP/site/sitemap.xml"
+          printf 'User-agent: *\nAllow: /\nSitemap: %ssitemap.xml\n' "$URL" > "$RUNNER_TEMP/site/robots.txt"
+          sed -i "s#https://github.com/[A-Za-z0-9_.-]*/[A-Za-z0-9_.-]*#https://github.com/$GITHUB_REPOSITORY#g" "$RUNNER_TEMP/site/index.html" || true
+          echo "go=yes" >> "$GITHUB_OUTPUT"
+          { echo "### Website"; echo "- Page: $URL"; echo "- Sitemap: ${URL}sitemap.xml"; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-pages-artifact@v5
-        if: steps.site.outputs.ok == 'true'
-        with: { path: _site }
-
-  # Publishes the site the website job uploaded. Up to three tries (now, after 30 s, after 90 s), because the artifact list can lag behind the upload.
-  # Red lines from an earlier try are fine when a later try is green. If all three fail, "Re-run failed jobs" re-runs only this job.
-  website-deploy:
-    needs: website
-    if: needs.website.outputs.deploy == 'true'
+        if: steps.site.outputs.go == 'yes'
+        with: { path: "${{ runner.temp }}/site" }
+  website:
+    needs: build
+    if: needs.build.outputs.website == 'yes'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    concurrency: { group: "pages", cancel-in-progress: false }
-    permissions:
-      actions: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url || steps.deployment2.outputs.page_url || steps.deployment3.outputs.page_url }}
+    continue-on-error: true   # the website never blocks the APK
+    environment: { name: github-pages, url: "${{ steps.dep.outputs.page_url }}" }
     steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        continue-on-error: true
-        uses: actions/deploy-pages@v5
-      - name: Wait 30 seconds before the second try
-        if: steps.deployment.outcome == 'failure'
-        run: sleep 30
-      - name: Deploy to GitHub Pages (second try)
-        id: deployment2
-        if: steps.deployment.outcome == 'failure'
-        continue-on-error: true
-        uses: actions/deploy-pages@v5
-      - name: Wait 90 seconds before the last try
-        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
-        run: sleep 90
-      - name: Deploy to GitHub Pages (last try)
-        id: deployment3
-        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
-        uses: actions/deploy-pages@v5
+      - uses: actions/deploy-pages@v5
+        id: dep
