@@ -17,7 +17,7 @@ final class Live {
     long posted, until;          // until: when a passing item (charging, notification, alert) goes away; 0 = stays
     long chronoBase; boolean countDown, chrono;
     int progress = -1, max = 100;
-    boolean playing, ringing, ongoing;
+    boolean playing, ringing, ongoing, canSkip;   // canSkip: the music app can jump inside a song (10 s back / forward)
     Object payload;              // StatusBarNotification, MediaController, list of matches ...
 
     Live full;                   // the real content while the lock screen shows a private version
@@ -27,7 +27,7 @@ final class Live {
     Live copy(String newKey) {
         Live c = new Live(newKey, type); c.pkg = pkg; c.title = title; c.text = text; c.sub = sub; c.glyph = glyph; c.album = album; c.extra = extra; c.anim = anim; c.chan = chan; c.style = style; c.torrent = torrent; c.stalled = stalled; c.speed = speed;
         c.icon = icon; c.art = art; c.bg = bg; c.badge = badge; c.color = color; c.posted = posted; c.until = until; c.chronoBase = chronoBase; c.countDown = countDown; c.chrono = chrono;
-        c.progress = progress; c.max = max; c.playing = playing; c.ringing = ringing; c.ongoing = ongoing; c.payload = payload; return c;
+        c.progress = progress; c.max = max; c.playing = playing; c.ringing = ringing; c.ongoing = ongoing; c.canSkip = canSkip; c.payload = payload; return c;
     }
     boolean isCode() { return "otp".equals(glyph) && !extra.isEmpty(); }
 
@@ -36,7 +36,7 @@ final class Live {
 
     /** Same content shown already? Used so an app that re-posts the same notification does not flash the island again. */
     boolean sameAs(Live o) {
-        return o != null && o.type == type && eq(o.title, title) && eq(o.text, text) && eq(o.sub, sub) && eq(o.extra, extra) && o.progress == progress && o.playing == playing && o.ringing == ringing;
+        return o != null && o.type == type && eq(o.title, title) && eq(o.text, text) && eq(o.sub, sub) && eq(o.extra, extra) && o.progress == progress && o.playing == playing && o.ringing == ringing && o.canSkip == canSkip;
     }
     private static boolean eq(String a, String b) { return a == null ? b == null : a.equals(b); }
 }

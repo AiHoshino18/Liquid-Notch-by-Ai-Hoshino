@@ -1121,4 +1121,12 @@ final class Feeds {
         if (p.file.isEmpty() || p.file.contains("/") || p.file.contains("..") || p.stamp <= 0) return null;
         return p;
     }
+
+    /** a screen recorder (Android's own in System UI, OnePlus / OPPO / realme, Xiaomi, Samsung, Vivo…), not a voice recorder */
+    static boolean screenRecorder(String pkg, String lc) {
+        String p = pkg.toLowerCase(java.util.Locale.US);
+        return p.contains("screenrecord") || p.contains("screen_record") || p.contains("smartcapture") || p.contains("screencapture")
+            || ((p.contains("systemui") || p.equals("android")) && lc.matches("(?s).*\\b(screen|recording screen|screen recording|screen recorder)\\b.*"));
+    }
+
 }

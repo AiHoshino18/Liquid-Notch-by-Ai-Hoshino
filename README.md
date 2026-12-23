@@ -26,6 +26,7 @@ Keywords in plain words: Dynamic Island, Dynamic Island for Android, Live Activi
   <img src="docs/screenshots/settings.png" width="23%" alt="Liquid Notch settings app with a Liquid Glass UI">
   <img src="docs/screenshots/live-animations.png" width="23%" alt="Liquid Notch Live Animations page: every animation playing live">
   <img src="docs/screenshots/every-animation.png" width="30%" alt="A grid of Liquid Notch live animations in bright colours">
+  <img src="docs/screenshots/music.png" width="23%" alt="Liquid Notch music player settings: wave styles, wave colour and 10 s skip buttons">
   <img src="docs/screenshots/setup.png" width="18%" alt="Liquid Notch setup card with step by step pictures for the Accessibility switch">
 </p>
 

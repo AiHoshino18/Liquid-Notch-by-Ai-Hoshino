@@ -122,12 +122,13 @@ final class MusicWatch {
         l.album = NotifService.cs(md.getText(MediaMetadata.METADATA_KEY_ALBUM));
         l.icon = appIcon(l.pkg); l.payload = mc; l.posted = System.currentTimeMillis();
         Bitmap art = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART); if (art == null) art = md.getBitmap(MediaMetadata.METADATA_KEY_ART); if (art == null) art = md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
-        if (art != null) {
-            if (art != lastArt) { lastArt = art; Bitmap small = Bitmap.createScaledBitmap(art, 24, 24, true); lastArtColor = NotifService.dominant(small); lastBlur = Bitmap.createScaledBitmap(art, 10, 10, true); }
+        if (art != null) {   // the wave colour comes from Tint.cover: a white cover = a white wave (it was blue)
+            if (art != lastArt) { lastArt = art; Bitmap small = Bitmap.createScaledBitmap(art, 24, 24, true); int[] px = new int[24 * 24]; small.getPixels(px, 0, 24, 0, 0, 24, 24); lastArtColor = Tint.cover(px); lastBlur = Bitmap.createScaledBitmap(art, 10, 10, true); }
             l.art = art; l.bg = lastBlur; l.color = lastArtColor;
         }
         long dur = md.getLong(MediaMetadata.METADATA_KEY_DURATION);
         l.playing = s == PlaybackState.STATE_PLAYING || s == PlaybackState.STATE_BUFFERING;
+        long acts = st.getActions(); l.canSkip = (acts & (PlaybackState.ACTION_SEEK_TO | PlaybackState.ACTION_FAST_FORWARD | PlaybackState.ACTION_REWIND)) != 0;   // 10 s back / forward only when the player can jump
         // videos in Chrome / Brave (anime and other sites): the time moves at the video's own speed (1.25×, 2×…), stands still while it loads,
         // and a length the site got wrong (an ad's, a stream's, 0) shows no end time instead of a wrong one
         float sp = st.getPlaybackSpeed(); if (!(sp > 0.05f && sp < 8f)) sp = 1f;

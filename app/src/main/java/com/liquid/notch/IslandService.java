@@ -115,6 +115,7 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
         try { if (tm != null && psl != null) tm.listen(psl, PhoneStateListener.LISTEN_NONE); } catch (Throwable ignored) { }
         try { if (cm != null) { cm.unregisterTorchCallback(torchCb); cm.unregisterAvailabilityCallback(camCb); } } catch (Throwable ignored) { }
         try { if (am != null && recCb != null) am.unregisterAudioRecordingCallback(recCb); } catch (Throwable ignored) { }
+        try { if (Build.VERSION.SDK_INT >= 35 && recCons != null) ((WindowManager) getSystemService(WINDOW_SERVICE)).removeScreenRecordingCallback(recCons); } catch (Throwable ignored) { }
         try { if (stepL != null) ((SensorManager) getSystemService(SENSOR_SERVICE)).unregisterListener(stepL); } catch (Throwable ignored) { }
         try { if (netCb != null) ((android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(netCb); } catch (Throwable ignored) { }
         for (View v : new View[]{island, mini, probe, ring}) try { if (v != null && v.isAttachedToWindow()) wm.removeView(v); } catch (Throwable ignored) { }
@@ -975,7 +976,24 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
     // ======================= phone, battery, Bluetooth, sound and privacy =======================
     private int battLevel = 50, battPlug = 0; private boolean lowDone, fullDone;
     private boolean torchOn; private String torchId; private long camQuietUntil, torchQuietUntil;
-    private AudioManager.AudioRecordingCallback recCb; private boolean micBusy;
+    private AudioManager.AudioRecordingCallback recCb; private boolean micBusy; private java.util.function.Consumer<Integer> recCons;
+
+    // ======================= screen recording: a red dot (with the time) that STAYS in the island while the screen is recorded, like the iPhone =======================
+    // Two ways to know: Android 15+ tells us directly (the island is in the recording), and on every Android the screen recorder's own notification.
+    private static boolean recByWindow, recByNote; private static long recSince;
+    static void screenRec(final boolean byNote, final boolean on) {
+        H.post(() -> {
+            if (byNote) recByNote = on; else recByWindow = on;
+            boolean any = recByWindow || recByNote;
+            if (any && P.b("alerts") && P.b("aRecord")) {
+                if (recSince == 0) recSince = SystemClock.elapsedRealtime();
+                Live l = new Live("screenrec", Live.TIMER); l.title = "Screen recording"; l.text = ""; l.glyph = "lv:rec"; l.chrono = true; l.chronoBase = recSince;
+                l.color = Ui.RED; l.ongoing = true; l.posted = System.currentTimeMillis();
+                postLive(l);
+            } else if (!any) { recSince = 0; removeKey("screenrec"); }
+            else removeKey("screenrec");
+        });
+    }
 
     private final BroadcastReceiver rx = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
@@ -1006,6 +1024,11 @@ public class IslandService extends AccessibilityService implements IslandView.Ho
             }
         };
         try { am.registerAudioRecordingCallback(recCb, H); } catch (Throwable ignored) { }
+        if (Build.VERSION.SDK_INT >= 35) try {   // Android 15+: Android itself says when the screen (with the island on it) is being recorded
+            recCons = st -> screenRec(false, st == WindowManager.SCREEN_RECORDING_STATE_VISIBLE);
+            int st0 = ((WindowManager) getSystemService(WINDOW_SERVICE)).addScreenRecordingCallback(getMainExecutor(), recCons);
+            screenRec(false, st0 == WindowManager.SCREEN_RECORDING_STATE_VISIBLE);
+        } catch (Throwable e) { android.util.Log.w("LiquidNotch", "screen recording callback: " + e); }
         startSteps();
         try {   // internet lost / back
             android.net.ConnectivityManager cmg = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);

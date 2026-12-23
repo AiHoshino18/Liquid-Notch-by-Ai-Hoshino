@@ -153,7 +153,7 @@ public class MainActivity extends Activity {
     String status() {
         StringBuilder s = new StringBuilder("{");
         kv(s, "a11y", a11yOn()); kv(s, "listener", listenerOn()); kv(s, "running", IslandService.running());
-        kv(s, "version", BuildConfig.VERSION_NAME); kv(s, "build", BuildConfig.VERSION_CODE); kv(s, "repo", BuildConfig.REPO); kv(s, "maker", Build.MANUFACTURER); kv(s, "sdk", Build.VERSION.SDK_INT);
+        kv(s, "version", BuildConfig.VERSION_NAME); kv(s, "build", BuildConfig.VERSION_CODE); kv(s, "updCheck", Remote.lastCheck); kv(s, "updErr", Remote.lastErr); kv(s, "repo", BuildConfig.REPO); kv(s, "maker", Build.MANUFACTURER); kv(s, "sdk", Build.VERSION.SDK_INT);
         kv(s, "phone", has(Manifest.permission.READ_PHONE_STATE) && has(Manifest.permission.ANSWER_PHONE_CALLS));
         kv(s, "bt", Build.VERSION.SDK_INT < 31 || has(Manifest.permission.BLUETOOTH_CONNECT));
         kv(s, "notif", Build.VERSION.SDK_INT < 33 || has(Manifest.permission.POST_NOTIFICATIONS));
@@ -207,7 +207,7 @@ public class MainActivity extends Activity {
                     long st = Remote.stamp(Remote.POPUP);
                     if (st > P.l("seenPopup") && Remote.cached(this, Remote.POPUP) != null) send("popup", "{\"stamp\":" + st + ",\"message\":" + Json.quote(Remote.message(Remote.POPUP)) + "}");
                 }).start();
-                if (System.currentTimeMillis() - P.l("lastUpdateCheck") > 3600000L) h.postDelayed(() -> checkUpdate(false), 3000);
+                h.postDelayed(() -> checkUpdate(false), 3000);   // every start looks for a new version (it was once an hour)
                 return "";
             case "teach":   // the next notification from another app gets this animation: go and do the task now
                 P.put("teachAnim", arg); P.put("teachUntil", System.currentTimeMillis() + 5 * 60000L); toast("Now do it: the next notification is learned");
@@ -258,6 +258,7 @@ public class MainActivity extends Activity {
                 final String[] ps = perms; h.post(() -> requestPermissions(ps, 11)); return "";
             }
             case "pollPics": {   // every second while the app is open: a picture you upload shows right away, a new version is found right away
+                if (update != null && updateApk == null && !downloading.get() && System.currentTimeMillis() - failedAt > 60000) update = null;   // a failed download is tried again a minute later (it used to wait for an app restart)
                 if (!checking && update == null) { checking = true; new Thread(() -> {
                     Feeds.Update u = Remote.checkUpdate(); checking = false; if (u == null) return; P.put("lastUpdateCheck", System.currentTimeMillis());
                     if (update != null && update.code == u.code) return;   // this version is already downloading or ready
@@ -346,7 +347,7 @@ public class MainActivity extends Activity {
     }
 
     // ---------------- updates: found, downloaded by itself, then Install ----------------
-    private volatile boolean checking;
+    private volatile boolean checking; private volatile long failedAt;
     void checkUpdate(final boolean user) {
         if (checking) return; checking = true;
         new Thread(() -> {
@@ -365,8 +366,8 @@ public class MainActivity extends Activity {
             try {
                 final int[] last = {-1};
                 File f = Remote.downloadApk(this, u, (done, total) -> { if (total > 0) { int pc = (int) Math.min(99, done * 100 / total); if (pc != last[0]) { last[0] = pc; send("updateProgress", String.valueOf(pc)); } } });
-                updateApk = f; send(f == null ? "updateFailed" : "updateReady", "{}");
-            } catch (Throwable e) { updateApk = null; send("updateFailed", "{}"); }
+                updateApk = f; if (f == null) failedAt = System.currentTimeMillis(); send(f == null ? "updateFailed" : "updateReady", f == null ? "{\"why\":" + Json.quote(Remote.lastErr) + "}" : "{}");
+            } catch (Throwable e) { updateApk = null; failedAt = System.currentTimeMillis(); send("updateFailed", "{}"); }
             finally { downloading.set(false); }
         }, "update").start();
     }

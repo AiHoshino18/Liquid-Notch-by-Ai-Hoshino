@@ -525,11 +525,17 @@ final class Cards {
 
         LinearLayout ctl = Ui.row(c); ctl.setGravity(Gravity.CENTER); ctl.setPadding(0, Ui.dp(8), 0, 0);
         int f = fg();
+        // 10 s back / forward (Features › Music › 10 s skip buttons), shown only when the playing app can jump inside a song
+        final View rew = btn(c, Glyph.REW, 0, f, 40, v -> a.act(card.tag, "rew", null)), ffw = btn(c, Glyph.FFW, 0, f, 40, v -> a.act(card.tag, "ffw", null));
+        final boolean skip10 = P.b("musicSkip10");
+        rew.setVisibility(skip10 && l.canSkip ? View.VISIBLE : View.GONE); ffw.setVisibility(skip10 && l.canSkip ? View.VISIBLE : View.GONE);
+        ctl.addView(rew, Ui.margins(new LinearLayout.LayoutParams(Ui.dp(40), Ui.dp(40)), 0, 0, 10, 0));
         ctl.addView(btn(c, Glyph.PREV, 0, f, 46, v -> a.act(card.tag, "prev", null)));
         final View[] pp = new View[1];
         pp[0] = btn(c, l.playing ? Glyph.PAUSE : Glyph.PLAY, 0x26FFFFFF, f, 56, v -> a.act(card.tag, card.tag.playing ? "pause" : "play", null));
         ctl.addView(pp[0], Ui.margins(new LinearLayout.LayoutParams(Ui.dp(56), Ui.dp(56)), 14, 0, 14, 0));
         ctl.addView(btn(c, Glyph.NEXT, 0, f, 46, v -> a.act(card.tag, "next", null)));
+        ctl.addView(ffw, Ui.margins(new LinearLayout.LayoutParams(Ui.dp(40), Ui.dp(40)), 10, 0, 0, 0));
         card.addView(ctl);
 
         card.tag = l;
@@ -543,6 +549,7 @@ final class Cards {
             card.tag = n; title.setText(n.title); artist.setText(n.text); album.setText(n.album); album.setVisibility(n.album.isEmpty() ? View.GONE : View.VISIBLE); setImg(art, n.art != null ? n.art : n.icon);
             sb.setMax(Math.max(1, n.max)); t1.setText(n.max > 0 ? mmss(n.max) : "–:––");   /* a player that has not said how long the song is yet: the line waits for it */ if (w != null) w.set(n.playing, P.i("waveColor") != 0 ? P.i("waveColor") : (n.color != 0 ? n.color : Ui.CYAN));
             View g = ((LinearLayout) pp[0]).getChildAt(0); if (g instanceof Glyph) ((Glyph) g).set(n.playing ? Glyph.PAUSE : Glyph.PLAY);
+            int sv = skip10 && n.canSkip ? View.VISIBLE : View.GONE; rew.setVisibility(sv); ffw.setVisibility(sv);
         };
     }
 

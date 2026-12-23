@@ -89,10 +89,18 @@ final class Remote {
     }
 
     // ---------------- updates ----------------
+    /** what the last update check found, shown in More › Check For Update (so a stuck update says why) */
+    static volatile String lastCheck = "", lastErr = ""; static volatile long lastCheckAt;
     static Feeds.Update checkUpdate() {
-        String b = base(); if (b == null) return null;
-        Feeds.Update u = Feeds.update(Net.get(b + "update/latest.json?t=" + System.currentTimeMillis()));   // always the newest file, never a cached copy
-        return u != null && u.code > BuildConfig.VERSION_CODE ? u : null;
+        String b = base(); lastCheckAt = System.currentTimeMillis();
+        if (b == null) { lastCheck = "This build has no GitHub repo (built outside GitHub Actions), so it cannot look for updates"; return null; }
+        String raw = Net.get(b + "update/latest.json?t=" + System.currentTimeMillis());   // always the newest file, never a cached copy
+        if (raw == null) { lastCheck = "Could not read update/latest.json on GitHub (" + BuildConfig.REPO + ", branch " + BuildConfig.BRANCH + ")"; return null; }
+        Feeds.Update u = Feeds.update(raw);
+        if (u == null) { lastCheck = "update/latest.json is not a valid update file"; return null; }
+        if (u.code <= BuildConfig.VERSION_CODE) { lastCheck = "Up to date (this is build " + BuildConfig.VERSION_CODE + ", the newest published is " + u.code + ")"; return null; }
+        lastCheck = "New version found: " + u.name + " (build " + u.code + ")";
+        return u;
     }
 
     // ---------------- updates (like Liquid Dark: one download at a time, every check before installing, Android's own installer) ----------------
@@ -108,9 +116,10 @@ final class Remote {
             File[] old = f.getParentFile().listFiles();   // other builds' files only: never the file being written for this one
             if (old != null) for (File o : old) if (!o.getName().startsWith("liquid-notch-" + fileId(u))) o.delete();
             f.delete();
-            if (!Net.download(u.apk, f, p)) return null;
+            if (!Net.download(u.apk, f, p)) { lastErr = "the download from the GitHub release did not finish"; return null; }
             String err = verify(c, f, u);
-            if (err != null) { android.util.Log.w("LiquidNotch", "update: " + err); f.delete(); return null; }
+            if (err != null) { android.util.Log.w("LiquidNotch", "update: " + err); lastErr = err; f.delete(); return null; }
+            lastErr = "";
             return f;
         }
     }

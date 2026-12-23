@@ -24,7 +24,40 @@ final class Anim {
         @Override protected void onDraw(Canvas c) {
             float w = getWidth(), h = getHeight(), t = SystemClock.uptimeMillis() / 1000f; int n = 5;
             p.setColor(color);
-            if (style == 1) {
+            // 0 Bars, 1 Line, 2 Dots, 3 Mirror, 4 Spectrum, 5 Pulse, 6 Double line, 7 Heartbeat, 8 Blocks
+            if (style == 3 || style == 4) {   // Mirror: bars that grow up and down from the middle / Spectrum: 9 thin bars, a moving peak
+                p.setStyle(Paint.Style.FILL); int m = style == 4 ? 9 : 6; float bw = w / (m * (style == 4 ? 1.6f : 1.9f)), gap = (w - m * bw) / (m - 1);
+                for (int i = 0; i < m; i++) {
+                    float k = !playing ? 0.14f : style == 4 ? 0.2f + 0.8f * (0.5f + 0.5f * (float) Math.sin(t * 5.2 - i * 0.7)) * (0.55f + 0.45f * Math.abs((float) Math.sin(t * (2.3 + i * 0.41))))
+                                                 : 0.22f + 0.78f * Math.abs((float) Math.sin(t * (2.6 + i * 0.57) + i * 1.3));
+                    float bh = Math.max(bw, h * 0.92f * k), x = i * (bw + gap);
+                    if (style == 4) c.drawRoundRect(x, h - bh, x + bw, h, bw / 2, bw / 2, p);
+                    else c.drawRoundRect(x, (h - bh) / 2, x + bw, (h + bh) / 2, bw / 2, bw / 2, p);
+                }
+            } else if (style == 5) {   // Pulse: rings that open out from a dot
+                p.setStyle(Paint.Style.STROKE); float cx = w / 2, cy = h / 2, r0 = Math.min(w, h) / 2; p.setStrokeWidth(Math.max(1.5f, r0 * 0.12f));
+                for (int i = 0; i < 3; i++) { float ph = playing ? ((t * 0.9f + i / 3f) % 1f) : 0.3f + i * 0.2f; p.setAlpha((int) (255 * (1 - ph) * (playing ? 1 : 0.5f))); c.drawCircle(cx, cy, r0 * (0.25f + 0.75f * ph), p); }
+                p.setAlpha(255); p.setStyle(Paint.Style.FILL); c.drawCircle(cx, cy, r0 * 0.22f, p);
+            } else if (style == 6 || style == 7) {   // Double line: two waves crossing / Heartbeat: a line with a beat that travels along
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(Math.max(2, h * 0.08f));
+                for (int k = 0; k < (style == 6 ? 2 : 1); k++) {
+                    path.reset(); if (k == 1) p.setAlpha(140);
+                    for (int x = 0; x <= w; x += 2) {
+                        float y;
+                        if (style == 7) { float pos = ((x / w) - (playing ? (t * 0.6f) % 1f : 0.5f)); pos -= Math.round(pos); float beat = Math.abs(pos) < 0.12f ? (float) Math.sin(pos / 0.12f * Math.PI * 2) : 0; y = h / 2 - beat * h * (playing ? 0.4f : 0.12f); }
+                        else { float amp = playing ? h * 0.3f : h * 0.04f; y = h / 2 + amp * (float) Math.sin(x / w * Math.PI * 2.5 + t * (k == 0 ? 6 : -4.5f) + k * 1.4); }
+                        if (x == 0) path.moveTo(x, y); else path.lineTo(x, y);
+                    }
+                    c.drawPath(path, p); p.setAlpha(255);
+                }
+            } else if (style == 8) {   // Blocks: a level meter of small squares
+                p.setStyle(Paint.Style.FILL); int cols = 4, rows = 4; float cw = w / (cols * 1.5f), gx = (w - cols * cw) / (cols - 1), ch = h / (rows * 1.45f), gy = (h - rows * ch) / (rows - 1);
+                for (int i = 0; i < cols; i++) {
+                    int lit = playing ? 1 + (int) ((rows - 0.01f) * Math.abs((float) Math.sin(t * (3 + i * 0.8) + i))) : 1;
+                    for (int j = 0; j < rows; j++) { p.setAlpha(j < lit ? 255 : 50); float y = h - (j + 1) * ch - j * gy; c.drawRoundRect(i * (cw + gx), y, i * (cw + gx) + cw, y + ch, ch * 0.3f, ch * 0.3f, p); }
+                }
+                p.setAlpha(255);
+            } else if (style == 1) {
                 p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(Math.max(2, h * 0.09f)); path.reset();
                 for (int x = 0; x <= w; x += 2) { float amp = playing ? h * 0.32f * (0.6f + 0.4f * (float) Math.sin(t * 2.1 + x * 0.05)) : h * 0.04f;
                     float y = h / 2 + amp * (float) Math.sin(x / w * Math.PI * 3 + t * 7); if (x == 0) path.moveTo(x, y); else path.lineTo(x, y); }

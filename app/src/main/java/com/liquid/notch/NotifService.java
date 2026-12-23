@@ -105,11 +105,13 @@ public class NotifService extends NotificationListenerService {
     @Override public void onNotificationRemoved(StatusBarNotification sbn) {
         unread(0);
         String k = sbn.getKey();
+        if (recKeys.remove(k) && recKeys.isEmpty()) IslandService.screenRec(true, false);   // recording stopped
         IslandService.removeKey("n:" + k); IslandService.removeKey("t:" + k); IslandService.removeKey("p:" + k); IslandService.removeKey("a:" + k);
         IslandService.codeGone(k); wasProgress.remove(k); alerted.remove(k); rates.remove(k); said.remove(k); arrivedKeys.remove(k);
         IslandService.callNotif(sbn, false);
     }
 
+    private final java.util.Set<String> recKeys = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
     private boolean isOngoingKind(StatusBarNotification s) {
         Notification n = s.getNotification(); String cat = n.category;
         return Notification.CATEGORY_CALL.equals(cat) || Notification.CATEGORY_ALARM.equals(cat) || NAV_APPS.contains(s.getPackageName()) || (n.flags & Notification.FLAG_ONGOING_EVENT) != 0;
@@ -156,6 +158,9 @@ public class NotifService extends NotificationListenerService {
         }
         boolean chrono = x.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false);
         boolean record = ongoing && lc.contains("record") && !lc.matches("(?s).*\\b(saved|stopped|finished|ready to share|tap to view)\\b.*") && (pkg.contains("systemui") || pkg.contains("record") || pkg.contains("capture") || pkg.equals("android"));
+        if (record && Feeds.screenRecorder(pkg, lc)) {   // the screen recorder's own notice: the island's steady red dot (one item, however many ways we learn it)
+            recKeys.add(s.getKey()); IslandService.screenRec(true, true); return;
+        }
         if (record && P.b("alerts") && P.b("aRecord")) {
             Live l = base("t:" + s.getKey(), Live.TIMER, s, "Recording", text); l.glyph = "lv:rec"; l.chrono = true; l.chronoBase = base(n.when > 0 ? n.when : System.currentTimeMillis()); l.color = Ui.RED; post(l); return;
         }
